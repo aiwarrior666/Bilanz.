@@ -137,7 +137,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await seite('kred'); await page.click('#dlg [data-k="schaetzen"]'); await page.click('#dlg [data-k="ksort"][data-v="name"]'); await zu();
   gleich(await kW(), 20000000, 'Restschuld wie von der Bank');
   await tab('kred');
-  gleich(await page.$$eval('#v-kred .card > .li:first-child .n', x => x.map(n => n.textContent)), ['Darlehen Wohnung', 'Praxiskredit'], 'nach Namen sortiert');
+  gleich(await page.$$eval('#v-kred .card > .li[data-a="kredit"]:first-child .n', x => x.map(n => n.textContent)), ['Darlehen Wohnung', 'Praxiskredit'], 'nach Namen sortiert');
   // Einstellungen bleiben nach Neuladen
   await page.reload();
   gleich(await ev(() => [Bilanz.daten().e.schaetzen, Bilanz.daten().e.ksort]), [0, 'name'], 'Einstellungen gespeichert');
@@ -177,6 +177,63 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.reload();
   gleich(await ev(() => Bilanz.fluss('2026-11').E), 1070000, 'alte Ausgabe zählt nicht');
 
+  // Version 4. Stand hier: Restschuld nicht geschätzt (Bank: Wohnung 200.000), Miete 1.200 im Nov., ab Dez. 1.300
+  // Laufende Kosten: Hausgeld 250 monatlich ab Januar für die Wohnung
+  await tab('fluss'); await page.click('#kopf');
+  await page.click('#dlg [data-b="art"][data-v="1"]');
+  pruef(await page.$eval('#dlg [data-f="kat"][data-v="Hausgeld"]', b => b.getAttribute('aria-pressed') === 'true'), 'Kosten: Hausgeld vorgewählt');
+  await page.fill('#f-b', '250'); await page.fill('#f-ab', '2026-01'); await speichern();
+  pruef((await text('#dlg .err')).includes('wozu die Kosten gehören'), 'Kosten brauchen ein Objekt');
+  await obj('Wohnung'); await speichern();
+  // November: 10.700 − 250 Kosten − 900 Zinsen − 2.100 Tilgung = 7.450; Wohnung 1.200 − 250 − 500 − 500 = −50
+  f = await ev(() => Bilanz.fluss('2026-11'));
+  gleich([f.E, f.K, f.rest], [1070000, 25000, 745000], 'Cashflow mit Kosten');
+  const fk = await text('#v-fluss');
+  pruef(fk.includes('Miete 1.200 € · Kosten 250 € · Zinsen 500 € · Tilgung 500 €−50 €'), 'Kosten je Objekt');
+  pruef(fk.includes('Laufende Kosten') && fk.includes('Hausgeld') && fk.includes('nach Kosten, Zinsen und Tilgung'), 'Kosten im Cashflow');
+
+  // Rendite Wohnung, nächste 12 Monate (Nov. 26 bis Okt. 27): Miete 1.200 + 11 × 1.300 = 15.500; Kosten 12 × 250 = 3.000
+  // Zinsen: je Monat Restschuld × 0,25 %, Restschuld + Zinsen − 1.000; ab 200.000 über 12 Monate = 5.916,81
+  // Mietrendite 15.500 ÷ 300.000 = 5,17 %; aufs Eigenkapital (15.500 − 3.000 − 5.916,81) ÷ (300.000 − 200.000) = 6,58 %
+  const wId = await ev(() => Object.entries(Bilanz.daten().werte).find(([, w]) => w.name === 'Wohnung')[0]);
+  const r = await page.evaluate(id => Bilanz.rendite(id), wId);
+  gleich([r.E, r.K, r.Z, r.ek], [1550000, 300000, 591681, 10000000], 'Rendite: Miete, Kosten, Zinsen, Eigenkapital');
+  await tab('verm');
+  const vr = await text('#v-verm');
+  pruef(vr.includes('5,2 %') && vr.includes('6,6 % aufs Eigenkapital') && vr.includes('nach Kosten und Zinsen 6.583 €'), 'Rendite im Vermögen');
+
+  // Zinsbindung bis Januar 2028: in 14 Monaten; Restschuld am 31.1.2028 nach 15 Monaten ab 31.10.2026 = 192.367,31
+  await tab('kred');
+  await page.click('#v-kred [data-a="kredit"]:has-text("Darlehen Wohnung")');
+  await page.fill('#f-bind', '2028-01'); await speichern();
+  const kb = await text('#v-kred');
+  pruef(kb.includes('Zinsbindung bis') && kb.includes('Januar 2028') && kb.includes('in 14 Monaten') && kb.includes('Restschuld dann etwa 192.367 €'), 'Zinsbindung im Kredit');
+  await tab('start');
+  pruef((await text('#v-start')).includes('Zinsbindung Darlehen Wohnung endet in 14 Monaten'), 'Hinweis Zinsbindung');
+  await page.reload();
+  gleich(await ev(() => Object.values(Bilanz.daten().kredite).find(k => k.bind).bind), '2028-01', 'Zinsbindung gespeichert');
+
+  // Monatsabschluss: alle Stände vom 31.10. → nichts fehlt; ein Tagesgeld mit Stand 30.9. fehlt für Oktober
+  gleich(await ev(() => Bilanz.abschlussFehlt()), 0, 'nichts fehlt');
+  await tab('verm'); await page.click('#kopf');
+  await page.fill('#f-name', 'Tagesgeld'); await chip('typ', 'Konto'); await page.fill('#f-v', '5000'); await page.fill('#f-d', '2026-09-30'); await speichern();
+  await tab('start');
+  pruef((await text('#v-start')).includes('Monatsabschluss Oktober: 1 Stand fehlt'), 'Hinweis Monatsabschluss');
+  await page.click('#v-start [data-a="abschluss"]');
+  pruef(await ev(() => document.activeElement.matches('#dlg .ab input')), 'Fokus im ersten Feld');
+  pruef(await page.$eval('#dlg [data-b="adat"][data-v="2026-10-31"]', b => b.getAttribute('aria-pressed') === 'true'), 'am 15. vorgewählt: Ende Oktober');
+  await speichern();
+  pruef((await text('#dlg .err')).includes('mindestens einen'), 'leerer Abschluss');
+  const feld = n => `#dlg .ab:has-text("${n}") input`;
+  await page.fill(feld('Tagesgeld'), '5.100'); await page.fill(feld('Darlehen Wohnung'), '199.000');
+  // dann „Heute“ (15.11.) wählen: die Eingaben davor bleiben stehen; Girokonto 21.000 dazu, alles gilt am 15.11.
+  await page.click('#dlg [data-b="adat"][data-v="2026-11-15"]');
+  gleich(await page.inputValue(feld('Tagesgeld')), '5.100', 'Eingabe bleibt beim Datumswechsel');
+  await page.fill(feld('Girokonto'), '21000'); await speichern();
+  const dd = await ev(() => { const d = Bilanz.daten(), n = x => Object.values(d.werte).concat(Object.values(d.kredite)).find(y => y.name === x).st; return [n('Tagesgeld'), n('Girokonto'), n('Darlehen Wohnung'), n('ETF-Depot').length]; });
+  gleich(dd, [[{ d: '2026-09-30', v: 500000 }, { d: '2026-11-15', v: 510000 }], [{ d: '2026-10-31', v: 2000000 }, { d: '2026-11-15', v: 2100000 }], [{ d: '2026-10-31', v: 20000000 }, { d: '2026-11-15', v: 19900000 }], 2], 'Stände aus dem Monatsabschluss, leere bleiben');
+  gleich(await ev(() => Bilanz.abschlussFehlt()), 0, 'nach dem Abschluss fehlt nichts');
+
   // 320 px: nichts seitlich wischbar, in allen Ansichten und Blättern
   await page.setViewportSize({ width: 320, height: 640 });
   for (const v of ['start', 'fluss', 'verm', 'kred']) {
@@ -186,6 +243,13 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
     gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.open && d.scrollWidth <= d.clientWidth; }), true, '320 px Blatt ' + v);
     await page.click('#dlg [data-b="zu"]');
   }
+  // neue Blätter: Monatsabschluss, Kosten
+  await tab('verm'); await page.click('#v-verm [data-a="abschluss"]');
+  gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.open && d.scrollWidth <= d.clientWidth; }), true, '320 px Monatsabschluss');
+  await page.click('#dlg [data-b="zu"]');
+  await tab('fluss'); await page.click('#v-fluss [data-a="kost"]');
+  gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.open && d.scrollWidth <= d.clientWidth; }), true, '320 px Kosten');
+  await page.click('#dlg [data-b="zu"]');
   for (const k of ['sich', 'darst', 'ber', 'start', 'fluss', 'kred']) {
     await tab('start'); await page.click('#kopf'); await page.click(`#dlg [data-b="seite"][data-v="${k}"]`);
     gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.scrollWidth <= d.clientWidth; }), true, '320 px Einstellungen ' + k);

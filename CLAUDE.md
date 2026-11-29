@@ -1,6 +1,6 @@
 # Bilanz. – Projektwissen
 
-Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbstständig mit Praxis, vermietete Immobilien, mehrere Konten und Depots). Er mag es einfach, übersichtlich, unkompliziert; alles wird von Hand eingetragen. Das Gedächtnis des Nutzers liegt im privaten Repo `aiwarrior666/Obsidian`: Bilanz. steht dort nur als Zeile unter „Nebenprojekte“ in `projects/_index.md` (kein eigener Projektordner). Am Ende einer Sitzung diese Datei und die Zeile dort aktualisieren und beide pushen.
+Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbstständig mit Praxis, vermietete Immobilien, mehrere Konten und Depots). Er mag es einfach, übersichtlich, unkompliziert; alles wird von Hand eingetragen. Das Gedächtnis des Nutzers liegt im privaten Repo `aiwarrior666/Obsidian`. Zu Beginn einbinden, dessen `CLAUDE.md` befolgen und `projects/bilanz/project.md` lesen (dort Privates: Wünsche, Rückmeldungen, Entscheidungen). Technik und Regeln stehen hier. Am Ende beides aktualisieren (dort Stand, Log und `projects/_index.md`) und beide Repos pushen.
 
 ## Regeln (immer)
 - **Dieses Repository ist öffentlich.** Nie Daten, Zahlen, Namen, Adressen, Objekte oder Bildschirmfotos der Nutzer hierher, auch nicht in Tests, Kommentare oder Commit-Nachrichten. Nur Unkritisches: Code, erfundene Beispieldaten, allgemeine Regeln. Bilder aus dem Test-Browser nur in den Arbeitsordner der Sitzung, nie ins Repo.

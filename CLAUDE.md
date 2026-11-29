@@ -5,7 +5,7 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 ## Regeln (immer)
 - **Dieses Repository ist öffentlich.** Nie Daten, Zahlen, Namen, Adressen, Objekte oder Bildschirmfotos der Nutzer hierher, auch nicht in Tests, Kommentare oder Commit-Nachrichten. Nur Unkritisches: Code, erfundene Beispieldaten, allgemeine Regeln. Bilder aus dem Test-Browser nur in den Arbeitsordner der Sitzung, nie ins Repo.
 - Sprache: Deutsch, einfache Worte, kurz. Oberfläche und Code-Kommentare auf Deutsch.
-- Nach jedem Arbeitsschritt committen und nach `main` pushen (Veröffentlichen ist erlaubt); `main` ist die Webseite.
+- Nach jedem Arbeitsschritt committen und nach `main` pushen (Veröffentlichen ist erlaubt, auch wenn die Sitzung einen eigenen Zweig vorgibt: dann beide); `main` ist die Webseite.
 - Ehrlich sagen, was am iPhone nicht getestet werden konnte; vor neuen Funktionen eher fragen.
 
 ## Was die App ist (Stand: Version 4, 29.11.2026)
@@ -36,5 +36,5 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 - `node tests/test.js`: 86 Prüfungen mit fester Uhr (15.11.2026) und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Zu jeder neuen Funktion eine Prüfung ergänzen.
 
 ## Offen
-- Adresse: GitHub → Settings → Pages → Branch `main`, `/ (root)` muss eingeschaltet sein; dann `https://aiwarrior666.github.io/Bilanz./`. Am iPhone noch nicht getestet.
+- Adresse `https://aiwarrior666.github.io/Bilanz./` läuft (GitHub Pages aus `main`, ein bis zwei Minuten nach dem Push). Am iPhone noch nicht getestet.
 - Sondertilgungen: bewusst nicht gebaut (Nutzer wollte es nicht, 29.11.2026).

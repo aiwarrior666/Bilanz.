@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bilanz.</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bilanz.">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* Bilanz.: Finanzübersicht in einer Datei, Aussehen wie Track. (schwarz, neutrales Grau, Glas, ein Akzentblau). Daten nur auf dem Gerät. */
+:root{
+  --bg:#F2F2F7; --glass:rgba(255,255,255,.62); --glass-sel:rgba(0,0,0,.08);
+  --rand:inset 0 0 0 .5px rgba(0,0,0,.05),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.6); --rand-s:var(--rand);
+  --sheet:rgba(242,242,247,.86); --sheet-fest:#E6E6EB; --surface:#FFFFFF; --fill:#E9E9EE; --sel:#E1E1E6;
+  --ink:#111114; --muted:#6C6C72; --line:rgba(60,60,67,.14); --mid:#AEAEB2;
+  --accent:#007AFF; --at:#0068D9; --accent-deep:#0062CC;
+  --good:#248A3D; --danger:#D70015; --cut:#FFFFFF;
+  --c-start:#007AFF; --c-fluss:#F08C00; --c-verm:#248A3D; --c-kred:#AF52DE;
+  --amb-k:9%; --amb-w:transparent; --unten:max(8px,calc(env(safe-area-inset-bottom,0px) - 14px));
+  --display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,system-ui,sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  color-scheme:light;
+}
+/* Dunkel: vom System oder fest gewählt (Einstellungen → Darstellung, data-theme) */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="hell"]){
+    --bg:#000000; --glass:rgba(30,30,30,.56); --glass-sel:rgba(255,255,255,.11);
+    --sheet:rgba(30,30,32,.8); --sheet-fest:#1C1C1E; --surface:rgba(255,255,255,.067); --fill:rgba(255,255,255,.13); --sel:rgba(255,255,255,.2);
+    --ink:#F5F5F7; --muted:#98989F; --line:rgba(255,255,255,.12); --mid:#6E6E73; --cut:#161618;
+    /* Kante wie in Track. (v128): feine Linie rundum, weiches Licht oben und unten gleich stark */
+    --rand:inset 0 0 0 .68px rgba(255,255,255,.055),inset 0 6.8px 3.5px -6px rgba(255,255,255,.07),inset 0 16.5px 11px -14px rgba(255,255,255,.045),inset 0 -6.8px 3.5px -6px rgba(255,255,255,.07),inset 0 -16.5px 11px -14px rgba(255,255,255,.045);
+    --rand-s:inset 0 0 0 .68px rgba(255,255,255,.045),inset 0 6.8px 3.5px -6px rgba(255,255,255,.04),inset 0 16.5px 11px -14px rgba(255,255,255,.027),inset 0 -6.8px 3.5px -6px rgba(255,255,255,.04),inset 0 -16.5px 11px -14px rgba(255,255,255,.027);
+    --accent:#0A84FF; --at:#3D95FF; --accent-deep:#0068D6; --good:#30D158; --danger:#FF5A50;
+    --c-start:#0A84FF; --c-fluss:#FF9F0A; --c-verm:#30D158; --c-kred:#BF5AF2;
+    --amb-k:22%; --amb-w:rgba(255,255,255,.06);
+    color-scheme:dark;
+  }
+  :root:not([data-theme="hell"]) dialog{--surface:rgba(255,255,255,.07);--fill:rgba(255,255,255,.12);--sel:rgba(255,255,255,.18);--cut:#2B2B2E}
+}
+:root[data-theme="dunkel"]{
+    --bg:#000000; --glass:rgba(30,30,30,.56); --glass-sel:rgba(255,255,255,.11);
+    --sheet:rgba(30,30,32,.8); --sheet-fest:#1C1C1E; --surface:rgba(255,255,255,.067); --fill:rgba(255,255,255,.13); --sel:rgba(255,255,255,.2);
+    --ink:#F5F5F7; --muted:#98989F; --line:rgba(255,255,255,.12); --mid:#6E6E73; --cut:#161618;
+    /* Kante wie in Track. (v128): feine Linie rundum, weiches Licht oben und unten gleich stark */
+    --rand:inset 0 0 0 .68px rgba(255,255,255,.055),inset 0 6.8px 3.5px -6px rgba(255,255,255,.07),inset 0 16.5px 11px -14px rgba(255,255,255,.045),inset 0 -6.8px 3.5px -6px rgba(255,255,255,.07),inset 0 -16.5px 11px -14px rgba(255,255,255,.045);
+    --rand-s:inset 0 0 0 .68px rgba(255,255,255,.045),inset 0 6.8px 3.5px -6px rgba(255,255,255,.04),inset 0 16.5px 11px -14px rgba(255,255,255,.027),inset 0 -6.8px 3.5px -6px rgba(255,255,255,.04),inset 0 -16.5px 11px -14px rgba(255,255,255,.027);
+    --accent:#0A84FF; --at:#3D95FF; --accent-deep:#0068D6; --good:#30D158; --danger:#FF5A50;
+    --c-start:#0A84FF; --c-fluss:#FF9F0A; --c-verm:#30D158; --c-kred:#BF5AF2;
+    --amb-k:22%; --amb-w:rgba(255,255,255,.06);
+    color-scheme:dark;
+}
+:root[data-theme="dunkel"] dialog{--surface:rgba(255,255,255,.07);--fill:rgba(255,255,255,.12);--sel:rgba(255,255,255,.18);--cut:#2B2B2E}
+/* Akzentfarbe (Einstellungen → Darstellung); ohne Wahl Blau */
+:root[data-akz="gruen"]{--accent:#30B85A;--at:#2FB157;--accent-deep:#22964A}
+:root[data-akz="indigo"]{--accent:#5E5CE6;--at:#6F6DF2;--accent-deep:#4644B8}
+:root[data-akz="orange"]{--accent:#FF9500;--at:#F28A00;--accent-deep:#D97A00}
+:root[data-akz="graphit"]{--accent:#8E8E93;--at:#8E8E93;--accent-deep:#636366}
+*{box-sizing:border-box}
+html,body{height:100%}
+@property --amb-c{syntax:'<color>';inherits:true;initial-value:#0A84FF}
+body{--amb-c:var(--accent);--amb:radial-gradient(130vw 400px at 50% -160px,color-mix(in srgb,var(--amb-c) var(--amb-k),transparent),transparent 72%),radial-gradient(90vw 300px at 0% -120px,var(--amb-w),transparent 70%);transition:--amb-c .6s ease;
+  margin:0;display:flex;flex-direction:column;overflow:hidden;background:var(--amb),var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior-y:none}
+body.ohne-licht{--amb-k:0%;--amb-w:transparent}   /* Licht hinter der Seite aus */
+body[data-v="fluss"]{--amb-c:var(--c-fluss)}
+body[data-v="verm"]{--amb-c:var(--c-verm)}
+body[data-v="kred"]{--amb-c:var(--c-kred)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--at);outline-offset:2px}
+dialog:focus,dialog:focus-visible{outline:none}
+.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.app{max-width:480px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(96px + var(--unten));display:flex;flex-direction:column;gap:18px;min-height:100%}
+.top{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;margin:calc(-12px - env(safe-area-inset-top,0px)) -16px 0;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:var(--amb),var(--bg);-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
+.mark{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:-.025em;white-space:nowrap}
+.mark .dot{color:var(--amb-c)}
+.rund{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);color:var(--at);display:grid;place-items:center;box-shadow:var(--rand)}
+.rund svg{width:20px;height:20px}
+.rund:active,.li:active,.fig.go:active{opacity:.6}
+
+.view{display:flex;flex-direction:column;gap:18px}
+.view[hidden]{display:none}
+.hero{display:flex;flex-direction:column;gap:1px;padding:0 2px}
+.lbl{font-size:13.5px;color:var(--muted);font-weight:500}
+.big{font-family:var(--round);font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.12;font-variant-numeric:tabular-nums}
+.big small{font-size:18px;margin-left:3px;color:var(--muted);font-weight:600}
+.sub{font-size:12px;color:var(--muted)}
+.pos{color:var(--good)} .neg{color:var(--danger)}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 2px -8px;font-size:15px;font-weight:700;letter-spacing:-.01em}
+.sec span{font-size:13.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sec .plus{position:relative;border:0;background:none;color:var(--at);font-size:13.5px;font-weight:600;padding:4px 0 4px 8px}
+.sec .plus::after{content:"";position:absolute;inset:-14px -8px -4px -8px}
+
+.card{background:var(--surface);border-radius:20px;box-shadow:var(--rand);overflow:hidden}
+.figs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.fig{display:flex;flex-direction:column;gap:1px;min-width:0;padding:10px 12px;border:0;text-align:left;background:var(--surface);border-radius:14px;box-shadow:var(--rand)}
+.fig b{font-family:var(--round);font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.fig b small{font-size:12px;color:var(--muted);margin-left:2px}
+.fig span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.fig i{width:7px;height:7px;border-radius:50%;flex:none}
+
+/* Zeile einer Liste: Name und Nebentext links, Betrag rechts; Haarlinie dazwischen */
+.li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:center;width:100%;min-height:44px;padding:10px 14px;border:0;background:none;text-align:left;color:inherit}
+.li+.li::before,.li+.fold::before,.fold+.li::before{content:"";position:absolute;top:0;left:14px;right:0;height:.5px;background:var(--line)}
+.li .n{font-size:13.5px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .s{grid-column:1;font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.li .v{grid-column:2;grid-row:1;justify-self:end;font-size:13.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.li .w{grid-column:2;grid-row:2;justify-self:end;font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.li .bar{grid-column:1/-1;margin-top:6px}
+.li.ruhig{pointer-events:none}
+.bar{height:3px;border-radius:2px;background:var(--fill);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:2px;background:var(--at)}
+.stapel{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.stapel i{display:block;height:100%;border-radius:2px}
+.legende{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+.legende span{display:inline-flex;align-items:center;gap:5px}
+.legende i{width:7px;height:7px;border-radius:50%}
+.pad{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+
+/* Klappzeile (wie Track.): Verläufe eingeklappt mit Anzahl */
+.fold{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:10px 14px;border:0;background:none;font-size:13.5px;font-weight:600;text-align:left}
+.fold span{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:500}
+.fold svg{width:13px;height:13px;transition:transform .2s ease}
+.fold[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.primary,.ghost{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 16px;border-radius:999px;font-size:15px;font-weight:600}
+.primary{border:0;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 84%,#fff),var(--accent) 52%,var(--accent-deep));box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.16),0 0 0 .5px color-mix(in srgb,var(--accent) 60%,transparent),0 0 14px 0 color-mix(in srgb,var(--accent) 42%,transparent)}
+.ghost{border:0;background:var(--fill);box-shadow:var(--rand-s)}
+.ghost.danger{color:var(--danger)}
+.primary:active,.ghost:active,.chip:active{transform:scale(.97)}
+.duo svg,.primary svg,.ghost svg{width:15px;height:15px;opacity:.9}
+
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:-6px}
+.mnav b{font-family:var(--display);font-size:17px;font-weight:700;letter-spacing:-.01em;text-align:center}
+.mnav b em{display:block;font-style:normal;font-size:12px;font-weight:600;color:var(--c-fluss)}
+.mnav button{width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--at);display:grid;place-items:center}
+.mnav svg{width:16px;height:16px}
+
+.chart{padding:12px 10px 6px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--body);font-size:10.5px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.g-grid{stroke:var(--line);stroke-width:.5}
+.g-line{fill:none;stroke:var(--at);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.g-glow{fill:none;stroke:var(--at);stroke-width:8;stroke-linejoin:round;stroke-linecap:round;opacity:.13}
+.g-end{fill:var(--at);stroke:var(--cut);stroke-width:2}
+.gf0{stop-color:var(--at);stop-opacity:.24}.gf1{stop-color:var(--at);stop-opacity:0}
+.b-bar{fill:var(--mid);opacity:.55}
+.b-bar.neg{fill:var(--danger);opacity:.5}
+.b-bar.an{fill:var(--at);opacity:1}
+.b-bar.neg.an{fill:var(--danger);opacity:1}
+.b-bar.plan{opacity:.22}
+.b-hit{fill:transparent;cursor:pointer}
+.b-null{stroke:var(--line);stroke-width:1}
+
+.ov{display:grid;grid-template-columns:30px minmax(0,1fr) auto;column-gap:11px}
+.ov .ic{grid-row:1/3;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 17%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 30%,transparent)}
+.ov .ic svg{width:16px;height:16px}
+.ov .n,.ov .s{grid-column:2}
+.ov .v{grid-column:3}
+.ov.li+.ov.li::before{left:55px}
+
+.hinweis{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;font-size:13.5px}
+.hinweis button{border:0;background:none;color:var(--at);font-weight:600;padding:6px 0;white-space:nowrap}
+
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:7vh 8px 0}
+.empty .e-ic{width:60px;height:60px;border-radius:50%;background:color-mix(in srgb,var(--amb-c) 17%,transparent);color:var(--amb-c);display:grid;place-items:center;margin-bottom:6px;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--amb-c) 30%,transparent),0 0 44px -8px color-mix(in srgb,var(--amb-c) 55%,transparent)}
+.empty .e-ic svg{width:28px;height:28px}
+.empty h2{margin:0;font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.02em}
+.empty p{margin:0 0 10px;color:var(--muted);font-size:14px;max-width:32ch}
+.empty .duo,.empty .primary,.empty .ghost{align-self:stretch}
+.empty .stack{display:flex;flex-direction:column;gap:8px;align-self:stretch}
+.note{margin:0 2px;color:var(--muted);font-size:12px}
+
+/* Leiste unten: schwebende Glas-Kapsel, der gewählte Bereich eine gleitende Linse */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 14px var(--unten);pointer-events:none}
+.tabs::before{content:"";position:absolute;inset:-26px 0 0;z-index:-1;background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--bg) 82%,transparent))}
+.tabs-in{position:relative;pointer-events:auto;max-width:452px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:2px;padding:5px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:var(--rand),0 10px 30px rgba(0,0,0,.32)}
+.tabs-in::before{content:"";position:absolute;z-index:-1;top:5px;bottom:5px;left:5px;width:calc((100% - 10px - (var(--n,4) - 1) * 2px) / var(--n,4));border-radius:999px;background:var(--glass-sel);box-shadow:var(--rand-s);transform:translateX(calc(var(--i,0) * (100% + 2px)));transition:transform .36s cubic-bezier(.3,1.3,.45,1)}
+.tabs[hidden],.tab[hidden]{display:none}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 5px;border:0;background:none;color:var(--muted);font-size:11px;font-weight:500;border-radius:999px}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--ink);font-weight:600}
+.tab[aria-current="page"] svg{stroke-width:2.4}
+
+/* Blätter: schwebendes Glas mit Griff, Seite dahinter dunkel und unscharf */
+dialog{border:0;padding:0;margin:auto auto calc(var(--kb,0px) + 8px);width:calc(100% - 16px);max-width:464px;max-height:calc(92% - 8px);border-radius:32px;background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);box-shadow:var(--rand),0 24px 60px -24px rgba(0,0,0,.7);color:var(--ink);overflow:auto;overflow-x:hidden;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog[open]{animation:sheet .32s cubic-bezier(.22,.8,.24,1) both}
+dialog.zu{animation:sheetZu .15s ease-in both}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+@keyframes sheetZu{to{transform:translateY(60px);opacity:0}}
+@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu{animation:none}.tabs-in::before,.sw,.sw::after{transition:none}}
+@media (min-width:560px){dialog{margin:auto}}
+.sh{display:flex;flex-direction:column;gap:14px;padding:8px 16px 0}
+.griff{width:36px;height:5px;border-radius:3px;background:var(--mid);opacity:.5;margin:0 auto 2px}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-head h2{margin:0;font-family:var(--display);font-size:18px;letter-spacing:-.02em}
+.x{width:36px;height:36px;border-radius:50%;border:0;background:var(--fill);box-shadow:var(--rand-s);display:grid;place-items:center;color:var(--muted)}
+.x svg{width:14px;height:14px}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld>span{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-left:4px}
+.fld[hidden]{display:none}
+input[type="text"],input[type="date"],input[type="month"]{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:0;border-radius:22px;padding:11px 16px;width:100%;min-width:0;min-height:44px;box-shadow:var(--rand-s)}
+input.gross{font-family:var(--round);font-size:24px;font-weight:700;padding:9px 16px;font-variant-numeric:tabular-nums}
+input:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--mid)}
+input{caret-color:var(--accent)}
+input::placeholder{color:var(--mid)}
+input[type="date"],input[type="month"]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+.duo .fld{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:0;border-radius:999px;padding:7px 13px;min-height:36px;font-size:13.5px;font-weight:500;background:var(--surface);box-shadow:var(--rand-s);color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:600}
+.seg2{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:999px;background:var(--fill);box-shadow:var(--rand-s)}
+.seg2 button{position:relative;border:0;background:none;border-radius:999px;padding:7px;font-size:14px;font-weight:600;color:var(--muted);min-height:36px}
+.seg2 button[aria-pressed="true"]{color:var(--ink);background:var(--sel);box-shadow:var(--rand-s),0 1px 3px rgba(0,0,0,.22)}
+.err{margin:0;color:var(--danger);font-size:13px;font-weight:500}
+.err:empty{display:none}
+.fuss{position:sticky;bottom:0;z-index:3;display:flex;flex-direction:column;gap:8px;margin:0 -16px;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--sheet-fest) 14px)}
+.verlauf{max-height:180px;overflow:auto}
+.verlauf .li{min-height:38px;padding:7px 4px 7px 14px}
+.weg{position:relative;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--muted);display:grid;place-items:center;grid-row:1/3;grid-column:3}
+.weg svg{width:12px;height:12px}
+.verlauf .li{grid-template-columns:minmax(0,1fr) auto 30px}
+
+.toast{position:fixed;left:0;right:0;bottom:calc(74px + var(--unten));margin:0 auto;width:max-content;max-width:calc(100% - 32px);z-index:20;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);font-size:13.5px;font-weight:500;box-shadow:var(--rand),0 6px 24px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+.toast button{border:0;border-radius:999px;background:var(--fill);color:var(--at);font-weight:600;padding:7px 12px}
+.ver{color:var(--muted);font-size:12px;text-align:center}
+/* Einstellungen wie in iOS: Zeilen mit Schalter, Wahl als Chips, Unterseiten mit „‹ Einstellungen“ */
+.sw{position:relative;display:block;width:51px;height:31px;border-radius:999px;background:var(--fill);box-shadow:var(--rand-s);transition:background .2s ease}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .2s ease}
+.sw.an{background:var(--good)}
+.sw.an::after{transform:translateX(20px)}
+.li .v .sw{margin:2px 0}
+.li.wahl .chips{grid-column:1/-1;margin-top:8px}
+.li.wahl{cursor:default}
+.li .v.pfeil{display:flex;align-items:center;gap:6px;color:var(--muted);font-weight:500}
+.li .v.pfeil svg{width:12px;height:12px;color:var(--mid)}
+.zurueck{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--at);font-size:15px;font-weight:600;padding:8px 0;min-height:40px}
+.zurueck svg{width:14px;height:14px}
+.e-titel{margin:-4px 0 0;font-family:var(--display);font-size:22px;letter-spacing:-.02em}
+.gruppe{margin:4px 4px -6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+</style>
+</head>
+<body data-v="start">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gf0"/><stop offset="1" class="gf1"/></linearGradient></defs></svg>
+<div class="scroll" id="scroll">
+<main class="app">
+  <header class="top">
+    <div class="mark" id="titel">Übersicht<span class="dot">.</span></div>
+    <button class="rund" id="kopf" type="button" aria-label="Einstellungen"></button>
+  </header>
+  <section class="view" id="v-start"></section>
+  <section class="view" id="v-fluss" hidden></section>
+  <section class="view" id="v-verm" hidden></section>
+  <section class="view" id="v-kred" hidden></section>
+</main>
+</div>
+<nav class="tabs" aria-label="Bereiche"><div class="tabs-in" id="tabs">
+  <button class="tab" data-tab="start"><svg viewBox="0 0 24 24"><path d="M4 20V13M10 20V8M16 20V11M22 20H2M20 4l-4 4-4-3-5 4"/></svg>Übersicht</button>
+  <button class="tab" data-tab="fluss"><svg viewBox="0 0 24 24"><path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5"/></svg>Cashflow</button>
+  <button class="tab" data-tab="verm"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Vermögen</button>
+  <button class="tab" data-tab="kred"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg>Kredite</button>
+</div></nav>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" hidden><span id="toast-t"></span><button type="button" id="toast-b">Rückgängig</button></div>
+<input type="file" id="datei" accept=".json,application/json" hidden>
+<script>
+(() => {
+'use strict';
+/* ---------- Helfer ---------- */
+const VERSION = 3;
+const KEY = 'bilanz.v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const tagStr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const heute = () => tagStr(new Date());
+const monat = (d = heute()) => d.slice(0, 7);
+const mIdx = m => +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1);
+const mAus = i => Math.floor(i / 12) + '-' + pad(i % 12 + 1);
+const mPlus = (m, n) => mAus(mIdx(m) + n);
+const MN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const mName = m => MN[+m.slice(5, 7) - 1];
+const mVoll = m => mName(m) + ' ' + m.slice(0, 4);
+const monatsEnde = m => m + '-' + pad(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate());
+const datKurz = d => +d.slice(8, 10) + '.' + +d.slice(5, 7) + '.' + (d.slice(0, 4) === heute().slice(0, 4) ? '' : d.slice(2, 4));
+/* volle Monate zwischen zwei Tagen (Raten fallen einmal je Monat an) */
+const monateZw = (a, b) => Math.max(0, mIdx(b) - mIdx(a) - (+b.slice(8, 10) < +a.slice(8, 10) ? 1 : 0));
+const dauer = n => { const j = Math.floor(n / 12), m = n % 12; return [j ? j + ' J' : '', m ? m + ' M' : ''].filter(Boolean).join(' ') || '0 M'; };
+
+/* Geld in Cent */
+const zahl = (n, st = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st });
+/* Einstellungen → Darstellung: „Beträge verbergen“ (z. B. wenn jemand mitschaut) und „Cent anzeigen“; Eingabefelder zeigen immer den echten Wert */
+const zu_ = () => D && D.e && D.e.verbergen;
+const eur0 = c => { if (zu_()) return '••• €'; const r = Math.round(c / 100); return (r < 0 ? '−' : '') + zahl(Math.abs(r)) + ' €'; };
+const eur = c => !D.e.cent ? eur0(c) : zu_() ? '••• €' : (c < 0 ? '−' : '') + zahl(Math.abs(c) / 100, 2) + ' €';
+const signed = c => { if (zu_()) return '••• €'; const r = Math.round(c / 100); return (r > 0 ? '+' : r < 0 ? '−' : '') + zahl(Math.abs(r)) + ' €'; };
+const bigEur = c => { if (zu_()) return '•••<small>€</small>'; const r = Math.round(c / 100); return (r < 0 ? '−' : '') + zahl(Math.abs(r)) + '<small>€</small>'; };
+const kurz = c => { if (zu_()) return '•••'; const v = Math.abs(c) / 100, s = c < 0 ? '−' : ''; return v >= 1e6 ? s + zahl(v / 1e6, 1) + ' Mio' : v >= 1e4 ? s + zahl(Math.round(v / 1000)) + ' T' : s + zahl(Math.round(v)); };
+const farbe = c => Math.round(c / 100) > 0 ? 'pos' : Math.round(c / 100) < 0 ? 'neg' : '';
+const prozent = (teil, ganz) => ganz ? Math.round(teil * 100 / ganz) : 0;   // aus Cent, nicht aus Kommazahlen
+/* „1.234,56“, „1234.5“, „1.000“ → Cent */
+const leseEur = s => {
+  s = String(s ?? '').trim().replace(/[\s€]/g, '').replace(/^−/, '-');
+  if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 100) : null;
+};
+const leseZins = s => { s = String(s ?? '').trim().replace('%', '').replace(',', '.'); if (!s) return 0; const n = Number(s); return Number.isFinite(n) && n >= 0 && n < 100 ? n : null; };
+const zinsTxt = z => zahl(z, z % 1 ? 2 : 0).replace(/(,\d)0$/, '$1') + ' %';
+const centFeld = c => c == null ? '' : zahl(c / 100, c % 100 ? 2 : 0);
+
+const ICON = {
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  links: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  rechts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  runter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  fluss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5"/></svg>',
+  flagge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  schild: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/></svg>',
+  pinsel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>',
+  leiste: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="14" width="18" height="6" rx="3"/><path d="M7 4h10M7 9h10"/></svg>',
+  start: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V13M10 20V8M16 20V11M22 20H2M20 4l-4 4-4-3-5 4"/></svg>',
+  verm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
+  kred: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg>'
+};
+
+/* ---------- Stammdaten ---------- */
+/* Ziel (29.11.2026): große Übersicht über Vermögen und Kredite und den Cashflow aus Mieten und Praxis gegen Zinsen und Tilgung.
+   Keine Lebenshaltungskosten, keine kleinen Ausgaben. */
+const KAT_EIN = ['Mieten', 'Praxis', 'Sonstiges'];
+const TYPEN = ['Immobilie', 'Praxis', 'Depot', 'Konto', 'Sonstiges'];
+const TYP_NAME = { Immobilie: 'Immobilien', Praxis: 'Praxis', Depot: 'Depots & ETF', Konto: 'Konten', Sonstiges: 'Sonstiges' };
+const TYP_CHIP = { Immobilie: 'Immobilie', Praxis: 'Praxis', Depot: 'Depot / ETF', Konto: 'Konto', Sonstiges: 'Sonstiges' };
+const TYP_FARBE = { Immobilie: 'var(--c-fluss)', Praxis: 'var(--c-kred)', Depot: 'var(--c-verm)', Konto: 'var(--at)', Sonstiges: 'var(--mid)' };
+const OBJ_TYPEN = ['Immobilie', 'Praxis'];   // diesen Positionen lassen sich Einnahmen und Kredite zuordnen
+const RH = { 0: 'Einmalig', 1: 'Monatlich', 3: 'Vierteljährlich', 12: 'Jährlich' };
+const RH_K = { 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'jährlich' };
+
+/* ---------- Speicher ---------- */
+/* posten: wiederkehrende Einnahme { kat, name, rh Monate, ab 'JJJJ-MM', bis?, obj?, hist [{ ab, b }] } (Betrag je Zeitraum: eine Mieterhöhung ändert nicht die Vergangenheit)
+   buch: einmalige Einnahme { kat, name, b, d, obj? }
+   werte: { name, typ, st [{ d, v }] }   kredite: { name, rate, zins, summe?, obj?, st [{ d, v }] }   obj = Kennung einer Immobilie oder der Praxis */
+/* Einstellungen mit Vorgaben; normE lässt nur gültige Werte durch */
+const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zVerlauf: 1, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
+const E_WAHL = { theme: ['system', 'hell', 'dunkel'], akz: ['blau', 'gruen', 'indigo', 'orange', 'graphit'], start: ['start', 'fluss', 'verm', 'kred'], spanne: [6, 12, 24, 0], ksort: ['rest', 'name', 'frei'], erinn: ['sofort', 'tag', 'woche', 'aus'] };
+function normE(e) {
+  const z = { ...E_STD, aus: [] };
+  if (!e || typeof e !== 'object') return z;
+  for (const k of Object.keys(E_STD)) {
+    if (k === 'aus') z.aus = Array.isArray(e.aus) ? e.aus.filter(v => ['fluss', 'verm', 'kred'].includes(v)) : [];
+    else if (E_WAHL[k]) { if (E_WAHL[k].includes(e[k])) z[k] = e[k]; }
+    else if (e[k] === 0 || e[k] === 1) z[k] = e[k];
+  }
+  if (z.aus.includes(z.start)) z.start = 'start';
+  return z;
+}
+/* gAm: letzte Änderung, sAm: letzte Sicherung nach draußen, offen: erste Änderung seit der letzten Sicherung (Millisekunden) */
+const leer = () => ({ posten: {}, buch: {}, werte: {}, kredite: {}, e: normE(), gAm: 0, sAm: 0, offen: 0, seit: heute() });
+const istTag = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const istMon = m => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
+const ganz = n => Number.isFinite(+n) ? Math.round(+n) : 0;
+const objId = o => o ? String(o) : null;
+const normSt = st => (Array.isArray(st) ? st : []).filter(x => x && istTag(x.d)).map(x => ({ d: x.d, v: ganz(x.v) })).sort((a, b) => a.d < b.d ? -1 : 1);
+const NORM = {
+  posten: p => { if (!istMon(p.ab) || p.art === 'aus') return null; const hist = (Array.isArray(p.hist) ? p.hist : []).filter(h => h && istMon(h.ab)).map(h => ({ ab: h.ab, b: ganz(h.b) })).sort((a, b) => a.ab < b.ab ? -1 : 1); if (!hist.length) return null; return { kat: String(p.kat || 'Sonstiges'), name: String(p.name || ''), rh: [1, 3, 6, 12].includes(+p.rh) ? +p.rh : 1, ab: p.ab, bis: istMon(p.bis) ? p.bis : null, obj: objId(p.obj), hist }; },
+  buch: b => istTag(b.d) && b.art !== 'aus' ? { kat: String(b.kat || 'Sonstiges'), name: String(b.name || ''), b: ganz(b.b), d: b.d, obj: objId(b.obj) } : null,
+  werte: w => ({ name: String(w.name || 'Position'), typ: TYPEN.includes(w.typ) ? w.typ : 'Sonstiges', st: normSt(w.st) }),
+  kredite: k => ({ name: String(k.name || 'Kredit'), rate: Math.max(0, ganz(k.rate)), zins: Math.max(0, +k.zins || 0), summe: k.summe ? Math.max(0, ganz(k.summe)) : null, obj: objId(k.obj), st: normSt(k.st) })
+};
+function norm(d) {
+  const z = leer();
+  if (!d || typeof d !== 'object') return z;
+  for (const g of ['posten', 'buch', 'werte', 'kredite']) if (d[g] && typeof d[g] === 'object')
+    for (const [id, v] of Object.entries(d[g])) if (v && typeof v === 'object') { const n = NORM[g](v); if (n) z[g][id] = n; }
+  z.e = normE(d.e);
+  for (const k of ['gAm', 'sAm', 'offen']) if (Number.isFinite(d[k])) z[k] = d[k];
+  if (istTag(d.seit)) z.seit = d.seit;
+  return z;
+}
+function laden() { try { return norm(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return leer(); } }
+let D = laden();
+/* aenderung = false für Dinge, die keine Daten ändern (Sicherung gespeichert, Einstellungen) */
+function speichern(aenderung = true) {
+  if (aenderung) { D.gAm = Date.now(); if (!D.offen) D.offen = D.gAm; version(); }
+  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { zeigeToast('Speichern fehlgeschlagen', false); }
+  anwenden(); render();
+  /* Erinnerung „nach jeder Änderung“: ein Tipp führt zum Sichern in iCloud Drive */
+  if (aenderung && D.e.erinn === 'sofort') zeigeToast('Gespeichert', false, true);
+}
+/* Kopien auf dem Gerät: bei jeder Änderung eine, Änderungen innerhalb von 10 Minuten in derselben, höchstens 30.
+   Schutz vor Versehen in der App (falsch gelöscht, falsch eingelesen); bleiben auch bei „Alle Daten löschen“. */
+const VKEY = 'bilanz.versionen';
+function versionen() { try { const v = JSON.parse(localStorage.getItem(VKEY)); return Array.isArray(v) ? v.filter(x => x && x.t && x.d) : []; } catch (e) { return []; } }
+function version() {
+  if (!hatDaten()) return;
+  const v = versionen(), jetzt = Date.now(), d = JSON.stringify({ ...D, gAm: 0, sAm: 0, offen: 0 });
+  if (v[0] && jetzt - v[0].t < 6e5) v[0] = { t: jetzt, d }; else v.unshift({ t: jetzt, d });
+  try { localStorage.setItem(VKEY, JSON.stringify(v.slice(0, 30))); } catch (e) {}
+}
+/* Einstellungen an der Seite anwenden */
+function anwenden() {
+  const r = document.documentElement, e = D.e;
+  if (e.theme === 'system') delete r.dataset.theme; else r.dataset.theme = e.theme;
+  if (e.akz === 'blau') delete r.dataset.akz; else r.dataset.akz = e.akz;
+  document.body.classList.toggle('ohne-licht', !e.licht);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = e.theme === 'system' ? (m.media.includes('dark') ? '#000000' : '#F2F2F7') : e.theme === 'dunkel' ? '#000000' : '#F2F2F7'; });
+  const sicht = ['start', 'fluss', 'verm', 'kred'].filter(v => !e.aus.includes(v));
+  document.querySelectorAll('.tab').forEach(b => { b.hidden = !sicht.includes(b.dataset.tab); });
+  $('#tabs').style.setProperty('--n', sicht.length);
+  $('.tabs').hidden = sicht.length < 2;
+}
+const hatDaten = () => ['posten', 'buch', 'werte', 'kredite'].some(g => Object.keys(D[g]).length);
+const objekte = () => Object.entries(D.werte).filter(([, w]) => OBJ_TYPEN.includes(w.typ));
+
+/* ---------- Rechnen ---------- */
+function betragAb(p, m) { let b = 0; for (const h of p.hist) if (h.ab <= m) b = h.b; return b; }
+function postenIn(p, m) {
+  if (m < p.ab || (p.bis && m > p.bis)) return 0;
+  if ((mIdx(m) - mIdx(p.ab)) % p.rh) return 0;
+  return betragAb(p, m);
+}
+/* Kredit: Restschuld an einem Tag = letzter Stand davor, je voller Monat Zinsen dazu und Rate ab */
+function kSim(B, zins, rate, n) { const r = zins / 1200; for (let i = 0; i < n && B > 0; i++) B = B + Math.round(B * r) - rate; return Math.max(0, B); }
+/* sim: Raten seit dem letzten Stand abziehen (Einstellungen → Kredite → „Restschuld schätzen“); die Raten im Cashflow rechnen immer so */
+function kAm(k, d, sim = D.e.schaetzen) { let s = null; for (const x of k.st) if (x.d <= d) s = x; return s ? (sim ? kSim(s.v, k.zins, k.rate, monateZw(s.d, d)) : s.v) : null; }
+function kHeute(k) { return kAm(k, heute()) ?? 0; }
+/* Rate im Monat m: ab dem Monat des ersten Stands, solange noch etwas offen ist; die letzte Rate ist nur der Rest */
+function kMonat(k, m) {
+  if (!k.st.length || !k.rate) return null;
+  const erst = k.st[0];
+  if (m < monat(erst.d)) return null;
+  const B = m === monat(erst.d) ? erst.v : (kAm(k, m + '-01', true) ?? erst.v);
+  if (B <= 0) return null;
+  const zins = Math.round(B * k.zins / 1200), rate = Math.min(k.rate, B + zins);
+  return { rate, zins: Math.min(zins, rate), tilg: rate - Math.min(zins, rate) };
+}
+/* Ab heute: Monate bis schuldenfrei und Zinsen bis dahin */
+function kPlan(k) {
+  let B = kHeute(k); const r = k.zins / 1200;
+  if (B <= 0) return { n: 0, z: 0 };
+  if (!k.rate || k.rate <= Math.round(B * r)) return null;
+  let n = 0, z = 0;
+  while (B > 0 && n < 1200) { const zi = Math.round(B * r); z += zi; B = B + zi - k.rate; n++; }
+  return { n, z, ende: mPlus(monat(), n) };
+}
+function wAm(w, d) { let s = null; for (const x of w.st) if (x.d <= d) s = x; return s ? s.v : null; }
+const summe = a => a.reduce((s, x) => s + x, 0);
+const vermAm = d => summe(Object.values(D.werte).map(w => wAm(w, d) ?? 0));
+const schuldAm = d => summe(Object.values(D.kredite).map(k => kAm(k, d) ?? 0));
+const nettoAm = d => vermAm(d) - schuldAm(d);
+/* Ab diesem Tag haben alle Positionen einen Stand (für Verlauf und Vergleich). Früher fehlte ein Teil, und der Verlauf hätte einen falschen Knick,
+   z. B. Kredit mit Stand vom letzten Auszug, Konten erst ab heute eingetragen. */
+function ersterStand(gruppen = ['werte', 'kredite']) {
+  let m = null;
+  for (const g of gruppen) for (const x of Object.values(D[g])) if (x.st.length && (!m || x.st[0].d > m)) m = x.st[0].d;
+  return m;
+}
+/* Cashflow eines Monats: Einnahmen gegen Kreditraten (Zinsen und Tilgung) */
+function fluss(m) {
+  const r = { m, ein: [], kred: [], E: 0, Z: 0, T: 0 };
+  for (const [id, p] of Object.entries(D.posten)) {
+    const b = postenIn(p, m); if (!b) continue;
+    r.ein.push({ id, typ: 'p', kat: p.kat, name: p.name || p.kat, rh: p.rh, obj: p.obj, b }); r.E += b;
+  }
+  for (const [id, x] of Object.entries(D.buch)) {
+    if (x.d.slice(0, 7) !== m) continue;
+    r.ein.push({ id, typ: 'b', kat: x.kat, name: x.name || x.kat, d: x.d, obj: x.obj, b: x.b }); r.E += x.b;
+  }
+  for (const [id, k] of Object.entries(D.kredite)) { const q = kMonat(k, m); if (q) { r.kred.push({ id, name: k.name, obj: k.obj, ...q }); r.Z += q.zins; r.T += q.tilg; } }
+  r.R = r.Z + r.T;
+  /* Einstellungen → Cashflow: Tilgung abziehen (Geld, das abgeht) oder nicht (baut Eigenkapital auf) */
+  r.rest = r.E - r.Z - (D.e.tilgAus ? r.T : 0);
+  r.ein.sort((a, b) => b.b - a.b); r.kred.sort((a, b) => b.rate - a.rate);
+  return r;
+}
+/* je Objekt (Immobilie, Praxis): Einnahmen, Zinsen, Tilgung; Nicht Zugeordnetes unter '' */
+function jeObjekt(f) {
+  const g = new Map();
+  const zu = (obj, feld, b) => { const k = obj && D.werte[obj] ? obj : ''; if (!g.has(k)) g.set(k, { E: 0, Z: 0, T: 0 }); g.get(k)[feld] += b; };
+  f.ein.forEach(x => zu(x.obj, 'E', x.b));
+  f.kred.forEach(x => { zu(x.obj, 'Z', x.zins); zu(x.obj, 'T', x.tilg); });
+  return [...g].sort((a, b) => (a[0] === '') - (b[0] === '') || (b[1].E - a[1].E));
+}
+/* Kredite, die einer Position zugeordnet sind, und ihre Restschuld heute */
+const schuldVon = id => summe(Object.values(D.kredite).filter(k => k.obj === id).map(kHeute));
+
+/* ---------- Graphen ---------- */
+/* weiche Kurve ohne Überschwingen (monoton, Fritsch-Carlson) */
+function kurve(P) {
+  const n = P.length; if (n < 2) return '';
+  const dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = P[i + 1][0] - P[i][0]; m[i] = (P[i + 1][1] - P[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (!m[i]) { t[i] = t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  const f = v => v.toFixed(1);
+  let d = 'M' + f(P[0][0]) + ',' + f(P[0][1]);
+  for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += 'C' + f(P[i][0] + h) + ',' + f(P[i][1] + t[i] * h) + ' ' + f(P[i + 1][0] - h) + ',' + f(P[i + 1][1] - t[i + 1] * h) + ' ' + f(P[i + 1][0]) + ',' + f(P[i + 1][1]); }
+  return d;
+}
+function linieSVG(werte, marken) {
+  const W = 340, H = 130, L = 4, R = 40, T = 10, B = 22;
+  let lo = Math.min(...werte), hi = Math.max(...werte);
+  if (hi === lo) { hi += 100000; lo -= 100000; }
+  const sp = (hi - lo) * .12; lo -= sp; hi += sp;
+  const x = i => L + i * (W - L - R) / (werte.length - 1), y = v => T + (hi - v) * (H - T - B) / (hi - lo);
+  const P = werte.map((v, i) => [x(i), y(v)]), d = kurve(P), e = P[P.length - 1];
+  const gitter = [hi - sp, (hi + lo) / 2, lo + sp].map(v => `<line class="g-grid" x1="${L}" x2="${W - R + 4}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${W - R + 8}" y="${(y(v) + 3.5).toFixed(1)}">${kurz(v)}</text>`).join('');
+  const mk = marken.map(([i, t]) => `<text x="${x(i).toFixed(1)}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : i === werte.length - 1 ? 'end' : 'middle'}">${t}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf">${gitter}<path class="g-area" fill="url(#g-fade)" d="${d}L${e[0].toFixed(1)},${H - B}L${L},${H - B}Z"/><path class="g-glow" d="${d}"/><path class="g-line" d="${d}"/><circle class="g-end" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4.5"/>${mk}</svg>`;
+}
+
+/* ---------- Ansichten ---------- */
+let ansicht = 'start', mSel = monat(), offen = {};
+const TITEL = { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite' };
+const fold = (key, titel, n, inhalt) => `<button class="fold" data-fold="${key}" aria-expanded="${!!offen[key]}">${titel}<span>${n}${ICON.runter}</span></button>${offen[key] ? inhalt : ''}`;
+const li = (attr, n, s, v, w = '', extra = '') => `<button class="li" ${attr}><span class="n">${n}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="v">${v}</span>${w ? `<span class="w">${w}</span>` : ''}${extra}</button>`;
+const leerSeite = (ic, titel, text, knoepfe) => `<div class="empty"><div class="e-ic">${ICON[ic]}</div><h2>${titel}</h2><p>${text}</p>${knoepfe}</div>`;
+const vglZeile = (dif, vm, gutWennFaellt, vorn = '') => `<span class="sub">${vorn}<b class="${farbe(gutWennFaellt ? -dif : dif)}">${signed(dif)}</b> seit Ende ${mName(vm)}</span>`;
+/* Zinsen und Tilgung eines Monats als kurzer Nebentext */
+const zt = (e, z, t, eName = 'Einnahmen') => [e ? eName + ' ' + eur0(e) : '', z ? 'Zinsen ' + eur0(z) : '', t ? 'Tilgung ' + eur0(t) : ''].filter(Boolean).join(' · ');
+
+function renderStart() {
+  const v = $('#v-start');
+  if (!hatDaten()) {
+    v.innerHTML = leerSeite('start', 'Alles auf einen Blick', 'Trag deine Immobilien, die Praxis, Depots und Konten ein, dazu die Kredite und die Einnahmen aus Mieten und Praxis. Bilanz. rechnet Nettovermögen und Cashflow.',
+      `<div class="stack"><button class="primary" data-a="wert">Immobilie, Praxis, Depot, Konto</button><button class="ghost" data-a="kredit">Kredit</button><button class="ghost" data-a="neu">Einnahme</button></div>`);
+    return;
+  }
+  const t = heute(), m = monat(), vm = mPlus(m, -1);
+  const verm = vermAm(t), schuld = schuldAm(t), netto = verm - schuld, erst = ersterStand();
+  let h = '';
+  if (backupFaellig()) h += `<div class="card hinweis"><span>${D.sAm ? 'Änderungen seit ' + datKurz(tagStr(new Date(D.sAm))) + ' nicht gesichert' : 'Noch keine Sicherung gespeichert'}</span><button data-a="sichern">Jetzt sichern</button></div>`;
+  /* Eigenkapitalquote: Anteil des Vermögens, der nicht mit Krediten finanziert ist */
+  const quote = verm > 0 ? `Eigenkapital ${prozent(netto, verm)} %` : '';
+  h += `<div class="hero"><span class="lbl">Nettovermögen</span><span class="big ${netto < 0 ? 'neg' : ''}">${bigEur(netto)}</span>${erst && erst <= monatsEnde(vm) ? vglZeile(netto - nettoAm(monatsEnde(vm)), vm, false, quote ? quote + ' · ' : '') : quote ? `<span class="sub">${quote}</span>` : ''}</div>`;
+  /* Verlauf: Monatsende je Monat, seit alle Positionen einen Stand haben, höchstens zwei Jahre */
+  if (D.e.zVerlauf && erst && monat(erst) < m) {
+    const von = D.e.spanne ? Math.max(mIdx(monat(erst)), mIdx(m) - D.e.spanne + 1) : mIdx(monat(erst)), ms = [];
+    for (let i = von; i <= mIdx(m); i++) ms.push(mAus(i));
+    const werte = ms.map(x => x === m ? netto : nettoAm(monatsEnde(x)));
+    const kz = x => mName(x).slice(0, 3) + (x.slice(0, 4) !== m.slice(0, 4) ? ' ' + x.slice(2, 4) : '');
+    const mitte = Math.floor((ms.length - 1) / 2);
+    const marken = ms.length > 4 ? [[0, kz(ms[0])], [mitte, kz(ms[mitte])], [ms.length - 1, 'Heute']] : ms.map((x, i) => [i, i === ms.length - 1 ? 'Heute' : kz(x)]);
+    h += `<div class="card chart">${linieSVG(werte, marken)}</div>`;
+  }
+  /* Gegenüberstellung: Vermögen nach Art gegen die Kredite */
+  h += `<div class="figs"><button class="fig go" data-a="zu" data-v="verm"><b>${eur0(verm)}</b><span><i style="background:var(--c-verm)"></i>Vermögen</span></button><button class="fig go" data-a="zu" data-v="kred"><b>${eur0(schuld)}</b><span><i style="background:var(--c-kred)"></i>Kredite</span></button></div>`;
+  const typen = TYPEN.map(ty => { const ws = Object.entries(D.werte).filter(([, w]) => w.typ === ty); return [ty, summe(ws.map(([, w]) => wAm(w, t) ?? 0)), summe(ws.map(([id]) => schuldVon(id))), ws.length]; }).filter(x => x[3]);
+  if (D.e.zArten && typen.length) {
+    const gr = Math.max(verm, schuld) || 1;
+    h += `<div class="card"><div class="pad"><div class="stapel">${typen.filter(x => x[1] > 0).map(x => `<i style="width:${x[1] * 100 / gr}%;background:${TYP_FARBE[x[0]]}"></i>`).join('')}</div>${schuld ? `<div class="stapel"><i style="width:${schuld * 100 / gr}%;background:var(--c-kred);opacity:.75"></i></div>` : ''}</div>`;
+    h += typen.map(([ty, wert, sch]) => `<button class="li ov" data-a="zu" data-v="verm" style="--c:${TYP_FARBE[ty]}"><span class="ic">${ICON.verm}</span><span class="n">${TYP_NAME[ty]}</span><span class="s">${sch ? 'Kredite ' + eur0(sch) + ' · Eigenkapital ' + eur0(wert - sch) : prozent(wert, verm) + ' % des Vermögens'}</span><span class="v">${eur0(wert)}</span></button>`).join('');
+    /* Kredite ohne Zuordnung stehen in einer eigenen Zeile, sonst ginge die Summe nicht auf */
+    const frei = summe(Object.values(D.kredite).filter(k => !k.obj || !D.werte[k.obj]).map(kHeute));
+    if (frei) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kred}</span><span class="n">Weitere Kredite</span><span class="s">keinem Objekt zugeordnet</span><span class="v">−${eur0(frei)}</span></button>`;
+    h += `</div>`;
+  }
+  /* Cashflow und Schuldenfrei */
+  const f = fluss(m), plaene = Object.values(D.kredite).map(kPlan);
+  const offenK = Object.values(D.kredite).filter(k => kHeute(k) > 0);
+  const frei = D.e.zFrei && offenK.length && plaene.every(Boolean) ? plaene.reduce((a, b) => (b.ende || '') > (a.ende || '') ? b : a) : null;
+  if (!D.e.zFluss) f.E = f.R = 0;
+  if (f.E || f.R || frei) {
+    h += `<div class="card">`;
+    if (f.E || f.R) h += `<button class="li ov" data-a="zu" data-v="fluss" style="--c:var(--c-fluss)"><span class="ic">${ICON.fluss}</span><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button>`;
+    if (frei && frei.ende) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.flagge}</span><span class="n">Schuldenfrei</span><span class="s">in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button>`;
+    h += `</div>`;
+  }
+  v.innerHTML = h;
+}
+
+function renderFluss() {
+  const v = $('#v-fluss');
+  if (!Object.keys(D.posten).length && !Object.keys(D.buch).length && !Object.keys(D.kredite).length) {
+    v.innerHTML = leerSeite('fluss', 'Cashflow aus Mieten und Praxis', 'Trag deine Einnahmen einmal ein, sie zählen dann jeden Monat von selbst. Die Raten deiner Kredite kommen von allein dazu, aufgeteilt in Zinsen und Tilgung.', `<button class="primary" data-a="neu">Einnahme eintragen</button>`);
+    return;
+  }
+  const m = mSel, f = fluss(m), vf = fluss(mPlus(m, -1)), jetzt = monat(), plan = m > jetzt;
+  let h = `<div class="mnav"><button data-a="mon" data-d="-1" aria-label="Monat davor">${ICON.links}</button><b>${mVoll(m)}${plan ? '<em>geplant</em>' : ''}</b><button data-a="mon" data-d="1" aria-label="Monat danach">${ICON.rechts}</button></div>`;
+  const vgl = f.rest - vf.rest, hatV = vf.E || vf.R;
+  h += `<div class="hero"><span class="lbl">Cashflow im ${mName(m)}</span><span class="big ${f.rest < 0 ? 'neg' : ''}">${bigEur(f.rest)}</span><span class="sub">${D.e.tilgAus ? 'nach Zinsen und Tilgung' : 'nach Zinsen, Tilgung nicht abgezogen'}${hatV ? ` · <b class="${farbe(vgl)}">${signed(vgl)}</b> zum ${mName(mPlus(m, -1))}` : ''}</span></div>`;
+  h += `<div class="figs"><div class="fig"><b>${eur0(f.E)}</b><span><i style="background:var(--c-verm)"></i>Einnahmen</span></div><div class="fig"><b>${eur0(f.Z)}</b><span><i style="background:var(--danger)"></i>Zinsen</span></div><div class="fig"><b>${eur0(f.T)}</b><span><i style="background:var(--at)"></i>Tilgung</span></div></div>`;
+  /* je Objekt: Einnahmen − Zinsen − Tilgung; Tilgung baut Eigenkapital auf, ist aber Geld, das abgeht */
+  const obj = jeObjekt(f);
+  if (D.e.jeObj && obj.some(([k]) => k)) {
+    h += `<div class="sec">Je Objekt</div><div class="card">`;
+    h += obj.map(([k, x]) => `<div class="li ruhig"><span class="n">${k ? esc(D.werte[k].name) : 'Ohne Zuordnung'}</span><span class="s">${zt(x.E, x.Z, x.T, k && D.werte[k].typ === 'Immobilie' ? 'Miete' : 'Einnahmen')}</span><span class="v ${farbe(x.E - x.Z - (D.e.tilgAus ? x.T : 0))}">${signed(x.E - x.Z - (D.e.tilgAus ? x.T : 0))}</span></div>`).join('');
+    h += `</div>`;
+  }
+  /* Einnahmen */
+  h += `<div class="sec">Einnahmen<button class="plus" data-a="neu">+ Einnahme</button></div><div class="card">`;
+  h += f.ein.length ? f.ein.map(x => li(`data-a="${x.typ === 'p' ? 'posten' : 'buch'}" data-id="${esc(x.id)}"`, esc(x.name),
+    [x.name !== x.kat ? esc(x.kat) : '', x.typ === 'p' ? RH_K[x.rh] : 'einmalig, ' + datKurz(x.d)].filter(Boolean).join(' · '), eur(x.b))).join('')
+    : `<button class="li" data-a="neu"><span class="n" style="color:var(--at)">Einnahme eintragen</span><span class="v"></span></button>`;
+  h += `</div>`;
+  /* Kreditraten */
+  if (f.kred.length) {
+    h += `<div class="sec">Kreditraten<span>${eur0(f.R)}</span></div><div class="card">`;
+    h += f.kred.map(x => li(`data-a="kredit" data-id="${esc(x.id)}"`, esc(x.name), `Zinsen ${eur0(x.zins)} · Tilgung ${eur0(x.tilg)}`, eur(x.rate))).join('');
+    h += `</div>`;
+  }
+  /* Jahr: Cashflow je Monat, künftige Monate blass (geplant); darunter Summen fürs ganze Jahr */
+  if (!D.e.jahr) { v.innerHTML = h; return; }
+  const j = m.slice(0, 4), ms = Array.from({ length: 12 }, (_, i) => j + '-' + pad(i + 1)), fs = ms.map(fluss), rs = fs.map(x => x.rest);
+  const mx = Math.max(1, ...rs.map(Math.abs)), hatNeg = rs.some(r => r < 0), W = 340, H = 120, bas = hatNeg ? 70 : 100, hoch = hatNeg ? 64 : 94, unten = hatNeg ? 24 : 0;
+  const bw = 16, gap = (W - 12 * bw) / 11;
+  let svg = `<line class="b-null" x1="0" x2="${W}" y1="${bas}" y2="${bas}"/>`;
+  ms.forEach((x, i) => {
+    const r = rs[i], hgt = Math.max(r ? 3 : 0, Math.abs(r) / mx * (r < 0 ? unten : hoch)), X = i * (bw + gap);
+    const cls = 'b-bar' + (r < 0 ? ' neg' : '') + (x === m ? ' an' : '') + (x > jetzt ? ' plan' : '');
+    if (hgt) svg += `<rect class="${cls}" x="${X.toFixed(1)}" y="${(r < 0 ? bas : bas - hgt).toFixed(1)}" width="${bw}" height="${hgt.toFixed(1)}" rx="${Math.min(bw / 2, hgt / 2).toFixed(1)}"/>`;
+    svg += `<text x="${(X + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" style="${x === m ? 'fill:var(--ink);font-weight:600' : ''}">${MN[i][0]}</text><rect class="b-hit" data-a="monat" data-m="${x}" x="${(X - gap / 2).toFixed(1)}" y="0" width="${(bw + gap).toFixed(1)}" height="${H}"/>`;
+  });
+  const S = k => summe(fs.map(x => x[k])), laeuft = j === jetzt.slice(0, 4);
+  h += `<div class="sec">Jahr ${j}<span>${laeuft ? 'mit geplanten Monaten' : ''}</span></div><div class="card"><div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cashflow je Monat">${svg}</svg></div>`;
+  h += `<div class="li ruhig"><span class="n">Einnahmen</span><span class="v">${eur0(S('E'))}</span></div><div class="li ruhig"><span class="n">Zinsen</span><span class="v">${eur0(S('Z'))}</span></div><div class="li ruhig"><span class="n">Tilgung</span><span class="s">baut Eigenkapital auf</span><span class="v">${eur0(S('T'))}</span></div><div class="li ruhig"><span class="n">Cashflow</span><span class="v ${farbe(S('rest'))}">${signed(S('rest'))}</span></div></div>`;
+  v.innerHTML = h;
+}
+
+function renderVerm() {
+  const v = $('#v-verm'), ws = Object.entries(D.werte);
+  if (!ws.length) { v.innerHTML = leerSeite('verm', 'Immobilien, Praxis, Depots, Konten', 'Leg jede Position einmal an und trag ab und zu den aktuellen Stand ein, am besten zum Monatsende. Daraus entsteht dein Verlauf.', `<button class="primary" data-a="wert">Position anlegen</button>`); return; }
+  const t = heute(), vm = mPlus(monat(), -1), ges = vermAm(t), erst = ersterStand(['werte']);
+  let h = `<div class="hero"><span class="lbl">Vermögen</span><span class="big">${bigEur(ges)}</span>${erst && erst <= monatsEnde(vm) ? vglZeile(ges - vermAm(monatsEnde(vm)), vm) : ''}</div>`;
+  const typen = TYPEN.map(ty => [ty, summe(ws.filter(([, w]) => w.typ === ty).map(([, w]) => wAm(w, t) ?? 0))]).filter(x => x[1] > 0);
+  if (typen.length > 1 && ges > 0) h += `<div class="card pad"><div class="stapel">${typen.map(x => `<i style="width:${x[1] * 100 / ges}%;background:${TYP_FARBE[x[0]]}"></i>`).join('')}</div><div class="legende">${typen.map(x => `<span><i style="background:${TYP_FARBE[x[0]]}"></i>${TYP_NAME[x[0]]} ${prozent(x[1], ges)} %</span>`).join('')}</div></div>`;
+  for (const ty of TYPEN) {
+    const g = ws.filter(([, w]) => w.typ === ty);
+    if (!g.length) continue;
+    g.sort((a, b) => (wAm(b[1], t) ?? 0) - (wAm(a[1], t) ?? 0));
+    h += `<div class="sec">${TYP_NAME[ty]}<span>${eur0(summe(g.map(([, w]) => wAm(w, t) ?? 0)))}</span></div><div class="card">`;
+    h += g.map(([id, w]) => {
+      const st = w.st, l = st[st.length - 1], vor = st[st.length - 2], dif = l && vor ? l.v - vor.v : null;
+      /* Immobilie oder Praxis mit Kredit: Eigenkapital = Wert minus Restschuld */
+      const hatK = Object.values(D.kredite).some(k => k.obj === id);
+      const s = hatK ? 'Eigenkapital ' + eur0((l ? l.v : 0) - schuldVon(id)) : l ? 'Stand ' + datKurz(l.d) : 'kein Stand';
+      return li(`data-a="wert" data-id="${esc(id)}"`, esc(w.name), s, l ? eur0(l.v) : '–', dif ? `<span class="${farbe(dif)}">${signed(dif)}</span>` : '');
+    }).join('');
+    h += `</div>`;
+  }
+  v.innerHTML = h;
+}
+
+function renderKred() {
+  const v = $('#v-kred'), ks = Object.entries(D.kredite);
+  if (!ks.length) { v.innerHTML = leerSeite('kred', 'Kredite im Blick', 'Restschuld, Rate und Zinssatz reichen. Bilanz. rechnet Zinsen und Tilgung je Monat, wann du schuldenfrei bist und was dich die Zinsen bis dahin kosten.', `<button class="primary" data-a="kredit">Kredit anlegen</button>`); return; }
+  const t = heute(), m = monat(), vm = mPlus(m, -1), ges = schuldAm(t), erst = ersterStand(['kredite']), f = fluss(m);
+  /* weniger Schulden ist gut: grün, wenn die Zahl fällt */
+  let h = `<div class="hero"><span class="lbl">Restschuld heute</span><span class="big">${bigEur(ges)}</span>${erst && erst <= monatsEnde(vm) ? vglZeile(ges - schuldAm(monatsEnde(vm)), vm, true) : ''}</div>`;
+  if (f.R) h += `<div class="figs"><div class="fig"><b>${eur0(f.R)}</b><span>Raten im Monat</span></div><div class="fig"><b>${eur0(f.Z)}</b><span><i style="background:var(--danger)"></i>Zinsen</span></div><div class="fig"><b>${eur0(f.T)}</b><span><i style="background:var(--at)"></i>Tilgung</span></div></div>`;
+  const ende = k => { const p = kPlan(k); return p ? p.n : 1e9; };
+  ks.sort(D.e.ksort === 'name' ? (a, b) => a[1].name.localeCompare(b[1].name, 'de') : D.e.ksort === 'frei' ? (a, b) => ende(a[1]) - ende(b[1]) : (a, b) => kHeute(b[1]) - kHeute(a[1]));
+  for (const [id, k] of ks) {
+    const rest = kHeute(k), p = kPlan(k), q = kMonat(k, m), l = k.st[k.st.length - 1];
+    const obj = k.obj && D.werte[k.obj] ? D.werte[k.obj].name : '';
+    /* „geschätzt“: seit dem letzten Stand aus der Bank sind volle Monate vergangen, die Raten sind abgezogen */
+    const geschaetzt = l && monateZw(l.d, t) > 0;
+    h += `<div class="card">`;
+    h += li(`data-a="kredit" data-id="${esc(id)}"`, esc(k.name), [obj ? esc(obj) : '', geschaetzt ? 'geschätzt' : l ? 'Stand ' + datKurz(l.d) : ''].filter(Boolean).join(' · '), eur0(rest),
+      k.summe ? `<span style="color:var(--muted);font-weight:500">${prozent(Math.max(0, k.summe - rest), k.summe)} % getilgt</span>` : '', k.summe ? `<div class="bar"><i style="width:${Math.min(100, Math.max(0, (k.summe - rest) * 100 / k.summe))}%"></i></div>` : '');
+    h += `<div class="li ruhig"><span class="n">Rate</span><span class="s">${k.zins ? zinsTxt(k.zins) + ' Zinsen im Jahr' : 'ohne Zinsen'}</span><span class="v">${eur(k.rate)}</span>${q ? `<span class="w" style="color:var(--muted);font-weight:500">${eur0(q.zins)} Zinsen · ${eur0(q.tilg)} Tilgung</span>` : ''}</div>`;
+    if (rest > 0) h += p ? `<div class="li ruhig"><span class="n">Schuldenfrei</span><span class="s">noch ${eur0(p.z)} Zinsen bis dahin</span><span class="v">${mVoll(p.ende)}</span><span class="w" style="color:var(--muted);font-weight:500">in ${dauer(p.n)}</span></div>`
+      : `<div class="li ruhig"><span class="n neg">Die Rate deckt die Zinsen nicht</span><span class="v"></span></div>`;
+    else h += `<div class="li ruhig"><span class="n pos">Abbezahlt</span><span class="v"></span></div>`;
+    h += `</div>`;
+  }
+  v.innerHTML = h;
+}
+
+const RENDER = { start: renderStart, fluss: renderFluss, verm: renderVerm, kred: renderKred };
+const KOPF = { start: ['Einstellungen', ICON.gear], fluss: ['Einnahme eintragen', ICON.plus], verm: ['Position anlegen', ICON.plus], kred: ['Kredit anlegen', ICON.plus] };
+function render() {
+  for (const k of Object.keys(RENDER)) $('#v-' + k).hidden = k !== ansicht;
+  RENDER[ansicht]();
+  $('#titel').innerHTML = TITEL[ansicht] + '<span class="dot">.</span>';
+  const kopf = $('#kopf');
+  kopf.innerHTML = KOPF[ansicht][1];
+  kopf.setAttribute('aria-label', KOPF[ansicht][0]);
+}
+function zeige(v, oben = true) {
+  if (!RENDER[v] || D.e.aus.includes(v)) v = 'start';
+  if (v !== ansicht) offen = {};
+  ansicht = v; document.body.dataset.v = v;
+  [...document.querySelectorAll('.tab')].filter(b => !b.hidden).forEach((b, i) => { const an = b.dataset.tab === v; b.setAttribute('aria-current', an ? 'page' : 'false'); if (an) $('#tabs').style.setProperty('--i', i); });
+  if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+  render();
+  if (oben) $('#scroll').scrollTop = 0;
+}
+
+/* ---------- Blätter ---------- */
+const dlg = $('#dlg');
+let B = null;   // Zustand des offenen Blatts
+function oeffne(html, fokus) {
+  dlg.classList.remove('zu');
+  dlg.innerHTML = `<div class="sh"><div class="griff"></div>${html}</div>`;
+  if (!dlg.open) dlg.showModal();
+  /* sofort, nie verzögert: Das iPhone öffnet die Tastatur nur, wenn der Fokus direkt aus dem Tipp kommt */
+  const f = fokus && dlg.querySelector(fokus);
+  if (f) f.focus({ preventScroll: true }); else dlg.focus();
+}
+function schliesse() {
+  if (!dlg.open || dlg.classList.contains('zu')) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { dlg.close(); return; }
+  dlg.classList.add('zu');
+  setTimeout(() => { dlg.classList.remove('zu'); dlg.close(); }, 150);
+}
+dlg.addEventListener('close', () => { B = null; });
+dlg.addEventListener('cancel', e => { e.preventDefault(); schliesse(); });
+dlg.addEventListener('click', e => { if (e.target === dlg) schliesse(); });
+const kopfB = t => `<div class="sh-head"><h2>${t}</h2><button class="x" type="button" data-b="zu" aria-label="Schließen">${ICON.x}</button></div>`;
+const chips = (feld, liste, wahl, nm = x => x) => `<div class="chips">${liste.map(x => `<button type="button" class="chip" data-b="wahl" data-f="${feld}" data-v="${esc(x)}" aria-pressed="${String(x) === String(wahl)}">${esc(nm(x))}</button>`).join('')}</div>`;
+const fehler = t => { const e = dlg.querySelector('.err'); if (e) e.textContent = t; };
+const wert = id => (dlg.querySelector('#' + id) || {}).value;
+/* „Gehört zu“: Immobilien und Praxis; ein zweiter Tipp hebt die Wahl auf */
+const objChips = wahl => { const o = objekte(); return o.length ? `<div class="fld"><span>Gehört zu (optional)</span><div class="chips">${o.map(([id, w]) => `<button type="button" class="chip" data-b="obj" data-v="${esc(id)}" aria-pressed="${wahl === id}">${esc(w.name)}</button>`).join('')}</div></div>` : ''; };
+
+/* Einnahme: einmalig (buch) oder wiederkehrend (posten) */
+function blattBuchung(id, typ) {
+  if (id && typ === 'p') {
+    const p = D.posten[id];
+    const gilt = mSel > p.ab ? mSel : p.ab;
+    B = { t: 'b', id, typ, kat: p.kat, name: p.name, obj: p.obj, b: centFeld(betragAb(p, gilt)), rh: p.rh, ab: p.ab, bis: p.bis || '', gilt, b0: betragAb(p, gilt) };
+  } else if (id) {
+    const x = D.buch[id];
+    B = { t: 'b', id, typ, kat: x.kat, name: x.name, obj: x.obj, b: centFeld(x.b), rh: 0, d: x.d };
+  } else {
+    const d = mSel === monat() ? heute() : mSel + '-01';
+    B = { t: 'b', kat: 'Mieten', name: '', obj: null, b: '', rh: 1, d, ab: mSel, bis: '' };
+  }
+  zeichneBuchung(id ? null : '#f-b');
+}
+function leseBuchung() {
+  if (!B || B.t !== 'b') return;
+  for (const [f, id] of [['b', 'f-b'], ['name', 'f-name'], ['d', 'f-d'], ['ab', 'f-ab'], ['bis', 'f-bis'], ['eigen', 'f-eigen']]) { const v = wert(id); if (v !== undefined) B[f] = v; }
+}
+function zeichneBuchung(fokus) {
+  /* eigene Quellen, die schon benutzt wurden, stehen mit zur Wahl */
+  const eigene = new Set([...Object.values(D.posten), ...Object.values(D.buch)].map(x => x.kat).filter(k => !KAT_EIN.includes(k)));
+  const liste = [...KAT_EIN.slice(0, -1), ...eigene, 'Sonstiges', '__eigen'];
+  let h = kopfB(B.id ? 'Einnahme ändern' : 'Einnahme');
+  h += `<label class="fld"><span>Betrag</span><input id="f-b" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00 €" value="${esc(B.b)}"></label>`;
+  h += `<div class="fld"><span>Quelle</span>${chips('kat', liste, B.kat, x => x === '__eigen' ? 'Eigene …' : x)}</div>`;
+  if (B.kat === '__eigen') h += `<label class="fld"><span>Eigene Quelle</span><input id="f-eigen" type="text" autocomplete="off" value="${esc(B.eigen || '')}" placeholder="z. B. Gutachten, Vorträge"></label>`;
+  h += objChips(B.obj);
+  h += `<label class="fld"><span>Bezeichnung (optional)</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Miete 2. OG, Entnahme"></label>`;
+  h += `<div class="fld"><span>Wiederholung</span>${chips('rh', [0, 1, 3, 12], B.rh, x => RH[x])}</div>`;
+  if (B.rh) {
+    h += `<div class="duo"><label class="fld"><span>Ab</span><input id="f-ab" type="month" value="${esc(B.ab)}"></label><label class="fld"><span>Bis (optional)</span><input id="f-bis" type="month" value="${esc(B.bis)}"></label></div>`;
+    if (B.typ === 'p' && B.gilt > B.ab) h += `<p class="note">Ein neuer Betrag gilt ab ${mVoll(B.gilt)}. Frühere Monate bleiben, wie sie waren.</p>`;
+  } else h += `<label class="fld"><span>Datum</span><input id="f-d" type="date" value="${esc(B.d || heute())}"></label>`;
+  h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${B.id ? `<button class="ghost danger" type="button" data-b="loeschen">Löschen</button>` : ''}</div>`;
+  oeffne(h, fokus);
+}
+function speichereBuchung() {
+  leseBuchung();
+  const b = leseEur(B.b);
+  if (!b || b <= 0) return fehler('Bitte einen Betrag eintragen.');
+  let kat = B.kat;
+  if (kat === '__eigen') { kat = String(B.eigen || '').trim(); if (!kat) return fehler('Bitte einen Namen für die Quelle eintragen.'); }
+  const name = String(B.name || '').trim(), obj = B.obj && D.werte[B.obj] ? B.obj : null;
+  if (B.rh) {
+    const ab = istMon(B.ab) ? B.ab : monat(), bis = istMon(B.bis) ? B.bis : null;
+    if (bis && bis < ab) return fehler('„Bis“ liegt vor „Ab“.');
+    let hist = [{ ab, b }];
+    if (B.typ === 'p') {
+      hist = D.posten[B.id].hist.slice();
+      /* neuer Betrag ab dem gezeigten Monat; liegt der vor dem Beginn, gilt er von Anfang an */
+      if (b !== B.b0) hist = B.gilt > ab ? hist.filter(h => h.ab < B.gilt).concat({ ab: B.gilt, b }) : [{ ab, b }];
+      /* Beginn verschoben: der Betrag, der dann gilt, beginnt dort */
+      const vor = hist.filter(h => h.ab <= ab).pop() || hist[0];
+      hist = [{ ab, b: vor.b }, ...hist.filter(h => h.ab > ab)];
+    } else if (B.typ === 'b') delete D.buch[B.id];
+    D.posten[B.typ === 'p' ? B.id : uid()] = { kat, name, rh: B.rh, ab, bis, obj, hist };
+  } else {
+    const d = istTag(B.d) ? B.d : heute();
+    if (B.typ === 'p') delete D.posten[B.id];
+    D.buch[B.typ === 'b' ? B.id : uid()] = { kat, name, b, d, obj };
+    if (!B.id) mSel = monat(d);
+  }
+  schliesse(); speichern();
+}
+
+/* Position im Vermögen */
+function blattWert(id) {
+  const w = id ? D.werte[id] : null, l = w && w.st[w.st.length - 1];
+  B = { t: 'w', id, name: w ? w.name : '', typ: w ? w.typ : 'Immobilie', v: l ? centFeld(l.v) : '', d: heute(), v0: l ? l.v : null };
+  zeichneWert(id ? null : '#f-name');
+}
+function leseWert() { for (const [f, id] of [['name', 'f-name'], ['v', 'f-v'], ['d', 'f-d']]) { const v = wert(id); if (v !== undefined) B[f] = v; } }
+function zeichneWert(fokus) {
+  const w = B.id && D.werte[B.id];
+  let h = kopfB(w ? esc(w.name) : 'Neue Position');
+  h += `<label class="fld"><span>Name</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Wohnung Lindenstraße, ETF-Depot"></label>`;
+  h += `<div class="fld"><span>Art</span>${chips('typ', TYPEN, B.typ, x => TYP_CHIP[x])}</div>`;
+  h += `<div class="duo"><label class="fld"><span>${w ? 'Neuer Stand' : 'Aktueller Wert'}</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Am</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
+  if (B.typ === 'Immobilie' || B.typ === 'Praxis') h += `<p class="note">Geschätzter Marktwert. Kredite ordnest du beim Kredit zu, dann steht hier das Eigenkapital.</p>`;
+  if (w && w.st.length) {
+    const st = w.st.slice().reverse();
+    h += `<div class="fld"><span>Verlauf</span><div class="card verlauf">${st.map((x, i) => { const vor = st[i + 1]; const dif = vor ? x.v - vor.v : 0;
+      return `<div class="li"><span class="n">${datKurz(x.d)}</span><span class="v">${eur(x.v)}</span>${dif ? `<span class="w ${farbe(dif)}">${signed(dif)}</span>` : ''}<button type="button" class="weg" data-b="stweg" data-d="${x.d}" aria-label="Stand löschen">${ICON.x}</button></div>`; }).join('')}</div></div>`;
+  }
+  h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${w ? `<button class="ghost danger" type="button" data-b="loeschen">Position löschen</button>` : ''}</div>`;
+  oeffne(h, fokus);
+}
+function speichereWert() {
+  leseWert();
+  const name = String(B.name || '').trim();
+  if (!name) return fehler('Bitte einen Namen eintragen.');
+  const v = leseEur(B.v), d = istTag(B.d) ? B.d : heute();
+  if (!B.id && v == null) return fehler('Bitte den aktuellen Wert eintragen.');
+  const w = B.id ? D.werte[B.id] : { name, typ: B.typ, st: [] };
+  w.name = name; w.typ = B.typ;
+  /* neuer Stand nur, wenn sich etwas geändert hat; derselbe Tag ersetzt */
+  if (v != null && (v !== B.v0 || d !== heute() || !w.st.length)) w.st = w.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+  const id = B.id || uid();
+  D.werte[id] = w;
+  /* wird aus einer Immobilie ein Konto, verlieren Einnahmen und Kredite ihre Zuordnung */
+  if (!OBJ_TYPEN.includes(w.typ)) for (const g of ['posten', 'buch', 'kredite']) for (const x of Object.values(D[g])) if (x.obj === id) x.obj = null;
+  schliesse(); speichern();
+}
+
+/* Kredit */
+function blattKredit(id) {
+  const k = id ? D.kredite[id] : null, l = k && k.st[k.st.length - 1];
+  B = { t: 'k', id, name: k ? k.name : '', v: l ? centFeld(l.v) : '', d: l ? l.d : heute(), rate: k ? centFeld(k.rate) : '', zins: k && k.zins ? String(k.zins).replace('.', ',') : '', summe: k && k.summe ? centFeld(k.summe) : '', obj: k ? k.obj : null };
+  zeichneKredit(id ? null : '#f-name');
+}
+function leseKredit() { for (const [f, id] of [['name', 'f-name'], ['v', 'f-v'], ['d', 'f-d'], ['rate', 'f-rate'], ['zins', 'f-zins'], ['summe', 'f-summe']]) { const v = wert(id); if (v !== undefined) B[f] = v; } }
+function zeichneKredit(fokus) {
+  const k = B.id && D.kredite[B.id];
+  let h = kopfB(k ? esc(k.name) : 'Neuer Kredit');
+  h += `<label class="fld"><span>Name</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Darlehen Lindenstraße, Praxiskredit"></label>`;
+  h += `<div class="duo"><label class="fld"><span>Restschuld</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Stand vom</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
+  if (k && k.st.length && monateZw(k.st[k.st.length - 1].d, heute()) > 0) h += `<p class="note">Heute geschätzt: ${eur(kHeute(k))}. Trag den Stand aus dem Kontoauszug ein, wenn du ihn hast.</p>`;
+  h += `<div class="duo"><label class="fld"><span>Rate im Monat</span><input id="f-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.rate)}"></label><label class="fld"><span>Zinssatz im Jahr</span><input id="f-zins" type="text" inputmode="decimal" autocomplete="off" placeholder="0 %" value="${esc(B.zins)}"></label></div>`;
+  h += `<label class="fld"><span>Kreditbetrag am Anfang (optional)</span><input id="f-summe" type="text" inputmode="decimal" autocomplete="off" placeholder="für „getilgt in %“" value="${esc(B.summe)}"></label>`;
+  h += objChips(B.obj);
+  h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${k ? `<button class="ghost danger" type="button" data-b="loeschen">Kredit löschen</button>` : ''}</div>`;
+  oeffne(h, fokus);
+}
+function speichereKredit() {
+  leseKredit();
+  const name = String(B.name || '').trim(), v = leseEur(B.v), rate = leseEur(B.rate) ?? 0, zins = leseZins(B.zins), sum = leseEur(B.summe), d = istTag(B.d) ? B.d : heute();
+  if (!name) return fehler('Bitte einen Namen eintragen.');
+  if (v == null || v < 0) return fehler('Bitte die Restschuld eintragen.');
+  if (zins == null) return fehler('Der Zinssatz sieht falsch aus (z. B. 3,5).');
+  if (rate < 0) return fehler('Die Rate kann nicht negativ sein.');
+  const k = B.id ? D.kredite[B.id] : { st: [] };
+  const l = k.st[k.st.length - 1];
+  if (!l || l.v !== v || l.d !== d) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+  Object.assign(k, { name, rate, zins, summe: sum && sum > 0 ? sum : null, obj: B.obj && D.werte[B.obj] ? B.obj : null });
+  D.kredite[B.id || uid()] = k;
+  schliesse(); speichern();
+}
+
+/* ---------- Einstellungen ---------- */
+/* Wie in iOS: erste Seite mit Sicherung und je Thema einer Zeile, dahinter Unterseiten mit „‹ Einstellungen“ */
+const E_NAME = {
+  theme: { system: 'Automatisch', hell: 'Hell', dunkel: 'Dunkel' }, akz: { blau: 'Blau', gruen: 'Grün', indigo: 'Indigo', orange: 'Orange', graphit: 'Graphit' },
+  start: { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite' }, spanne: { 6: '6 Monate', 12: '1 Jahr', 24: '2 Jahre', 0: 'Alles' },
+  ksort: { rest: 'Restschuld', name: 'Name', frei: 'Zuerst abbezahlt' }, erinn: { sofort: 'Nach jeder Änderung', tag: 'Täglich', woche: 'Wöchentlich', aus: 'Aus' }
+};
+const SEITEN = [
+  ['sich', 'Sicherung', 'var(--c-verm)', ICON.schild],
+  ['darst', 'Darstellung', 'var(--accent)', ICON.pinsel],
+  ['ber', 'Bereiche', 'var(--c-fluss)', ICON.leiste],
+  ['start', 'Übersicht', 'var(--c-start)', ICON.start],
+  ['fluss', 'Cashflow', 'var(--c-fluss)', ICON.fluss],
+  ['kred', 'Kredite', 'var(--c-kred)', ICON.kred]
+];
+const schalter = (k, n, s = '') => `<button type="button" class="li" data-b="schalt" data-k="${k}"><span class="n">${n}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="v"><i class="sw ${D.e[k] ? 'an' : ''}"></i></span></button>`;
+const auswahl = (k, n, liste, s = '') => `<div class="li wahl"><span class="n">${n}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="v"></span><div class="chips">${liste.map(x => `<button type="button" class="chip" data-b="setz" data-k="${k}" data-v="${x}" aria-pressed="${D.e[k] === x}">${E_NAME[k][x]}</button>`).join('')}</div></div>`;
+const unsicher = () => D.gAm > D.sAm && hatDaten();
+const uhrzeit = t => { const d = new Date(t); return datKurz(tagStr(d)) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+function eWert(k) {
+  const e = D.e;
+  if (k === 'sich') return !hatDaten() ? '' : unsicher() ? 'nicht gesichert' : 'gesichert';
+  if (k === 'darst') return E_NAME.theme[e.theme];
+  if (k === 'ber') return 4 - e.aus.length + ' von 4';
+  if (k === 'start') return [e.zVerlauf, e.zArten, e.zFluss, e.zFrei].filter(Boolean).length + ' von 4';
+  if (k === 'fluss') return e.tilgAus ? 'mit Tilgung' : 'ohne Tilgung';
+  if (k === 'kred') return E_NAME.ksort[e.ksort];
+}
+function blattEinst(seite = '') {
+  B = { t: 'e', seite };
+  const e = D.e;
+  let h;
+  if (!seite) {
+    h = kopfB('Einstellungen');
+    h += `<div class="card">${SEITEN.slice(0, 1).map(zeile).join('')}</div><div class="card">${SEITEN.slice(1).map(zeile).join('')}</div>`;
+    h += `<p class="ver">Bilanz. · Version <span class="ver-n">${VERSION}</span><br>Deine Daten liegen nur auf diesem Gerät.</p><div style="height:14px"></div>`;
+  } else {
+    h = `<div class="sh-head"><button type="button" class="zurueck" data-b="seite" data-v="">${ICON.links}Einstellungen</button><button class="x" type="button" data-b="zu" aria-label="Schließen">${ICON.x}</button></div><h2 class="e-titel">${SEITEN.find(x => x[0] === seite)[1]}</h2>`;
+    if (seite === 'sich') {
+      h += `<p class="note">iOS lässt eine App aus Safari nicht von selbst in iCloud speichern. Ein Tipp auf „Jetzt sichern“ öffnet das Teilen-Menü: dort „In Dateien sichern“ und einen Ordner in iCloud Drive wählen.</p>`;
+      h += `<button class="primary" type="button" data-b="sichern">Jetzt sichern</button>`;
+      h += `<p class="note">${D.sAm ? 'Zuletzt gesichert am ' + uhrzeit(D.sAm) + (unsicher() ? ', seitdem geändert.' : '.') : 'Noch nie gesichert.'}</p>`;
+      h += `<div class="card">${auswahl('erinn', 'Erinnern', E_WAHL.erinn, 'wenn Änderungen noch nicht gesichert sind')}${li('data-b="einlesen"', 'Sicherung einlesen', 'ergänzt; gleiche Einträge werden ersetzt', `<span class="v pfeil">${ICON.rechts}</span>`).replace('<span class="v"><span class="v pfeil">', '<span class="v pfeil"><span>').replace('</svg></span></span>', '</svg></span>')}</div>`;
+      const v = versionen();
+      h += `<p class="gruppe">Kopien auf diesem Gerät</p><div class="card">${v.length ? fold('ver', 'Automatisch bei jeder Änderung', v.length, v.map((x, i) => li(`data-b="zurueck-zu" data-i="${i}"`, uhrzeit(x.t), i === 0 ? 'neueste' : '', '<span style="color:var(--at)">Wiederherstellen</span>')).join('')) : '<div class="li ruhig"><span class="s">Entstehen von selbst, sobald du etwas einträgst.</span><span class="v"></span></div>'}</div>`;
+      h += `<p class="note">Die Kopien schützen vor Versehen in der App. Geht das iPhone verloren, hilft nur die Sicherung in iCloud Drive.</p>`;
+      h += `<div class="fuss"><button class="ghost danger" type="button" data-b="allesweg">Alle Daten löschen</button></div>`;
+    }
+    if (seite === 'darst') h += `<div class="card">${auswahl('theme', 'Erscheinungsbild', E_WAHL.theme)}${auswahl('akz', 'Akzentfarbe', E_WAHL.akz)}</div><div class="card">${schalter('licht', 'Licht hinter der Seite', 'farbiger Schein oben, je Bereich')}${schalter('cent', 'Cent anzeigen', 'in Listen; große Zahlen immer ohne')}${schalter('verbergen', 'Beträge verbergen', 'zeigt ••• statt Zahlen, z. B. wenn jemand mitschaut')}</div>`;
+    if (seite === 'ber') h += `<div class="card">${['fluss', 'verm', 'kred'].map(v => `<button type="button" class="li" data-b="bereich" data-v="${v}"><span class="n">${E_NAME.start[v]}</span><span class="v"><i class="sw ${e.aus.includes(v) ? '' : 'an'}"></i></span></button>`).join('')}</div><p class="note">Ausgeschaltete Bereiche verschwinden aus der Leiste; ihre Daten bleiben und zählen weiter.</p><div class="card">${auswahl('start', 'Beim Öffnen', E_WAHL.start.filter(v => !e.aus.includes(v)))}</div>`;
+    if (seite === 'start') h += `<div class="card">${schalter('zVerlauf', 'Verlauf des Nettovermögens')}${schalter('zArten', 'Vermögen nach Art', 'mit Krediten und Eigenkapital')}${schalter('zFluss', 'Cashflow des Monats')}${schalter('zFrei', 'Schuldenfrei')}</div><div class="card">${auswahl('spanne', 'Zeitraum des Verlaufs', E_WAHL.spanne)}</div>`;
+    if (seite === 'fluss') h += `<div class="card">${schalter('tilgAus', 'Tilgung abziehen', e.tilgAus ? 'Cashflow = Einnahmen − Zinsen − Tilgung' : 'Cashflow = Einnahmen − Zinsen; Tilgung zählt als Vermögensaufbau')}${schalter('jeObj', 'Je Objekt', 'Miete, Zinsen und Tilgung je Immobilie und Praxis')}${schalter('jahr', 'Jahresübersicht', 'Balken je Monat und Summen fürs Jahr')}</div>`;
+    if (seite === 'kred') h += `<div class="card">${schalter('schaetzen', 'Restschuld schätzen', e.schaetzen ? 'zieht seit dem letzten Stand je Monat die Tilgung ab' : 'zeigt den zuletzt eingetragenen Stand der Bank')}${auswahl('ksort', 'Sortieren nach', E_WAHL.ksort)}</div>`;
+    h += seite === 'sich' ? '' : '<div style="height:14px"></div>';
+  }
+  oeffne(h);
+  function zeile([k, n, c, ic]) { return `<button type="button" class="li ov" data-b="seite" data-v="${k}" style="--c:${c}"><span class="ic">${ic}</span><span class="n">${n}</span><span class="v pfeil">${eWert(k)}${ICON.rechts}</span></button>`; }
+}
+function setzeE(k, v) { D.e[k] = v; D.e = normE(D.e); speichern(false); blattEinst(B.seite); }
+
+dlg.addEventListener('click', e => {
+  const f = e.target.closest('[data-fold]');
+  if (f && B && B.t === 'e') { offen[f.dataset.fold] = !offen[f.dataset.fold]; return blattEinst(B.seite); }
+  const t = e.target.closest('[data-b]'); if (!t || !B) return;
+  const a = t.dataset.b;
+  if (a === 'zu') return schliesse();
+  if (B.t === 'b') {
+    if (a === 'wahl') { leseBuchung(); B[t.dataset.f] = t.dataset.f === 'rh' ? +t.dataset.v : t.dataset.v; return zeichneBuchung(B.kat === '__eigen' && t.dataset.f === 'kat' ? '#f-eigen' : null); }
+    if (a === 'obj') {
+      leseBuchung(); B.obj = B.obj === t.dataset.v ? null : t.dataset.v;
+      /* passende Quelle gleich mitwählen: Immobilie → Mieten, Praxis → Praxis */
+      const ty = B.obj && D.werte[B.obj].typ;
+      if (ty && KAT_EIN.includes(B.kat)) B.kat = ty === 'Praxis' ? 'Praxis' : 'Mieten';
+      return zeichneBuchung();
+    }
+    if (a === 'speichern') return speichereBuchung();
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D[B.typ === 'p' ? 'posten' : 'buch'][B.id]; schliesse(); speichern(); return zeigeToast('Einnahme gelöscht', vorher); }
+  }
+  if (B.t === 'w') {
+    if (a === 'wahl') { leseWert(); B.typ = t.dataset.v; return zeichneWert(); }
+    if (a === 'stweg') { leseWert(); const w = D.werte[B.id]; if (w.st.length < 2) return fehler('Der letzte Stand bleibt. Lösch sonst die ganze Position.'); const vorher = JSON.stringify(D); w.st = w.st.filter(x => x.d !== t.dataset.d); speichern(); zeichneWert(); return zeigeToast('Stand gelöscht', vorher); }
+    if (a === 'speichern') return speichereWert();
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.werte[B.id]; for (const g of ['posten', 'buch', 'kredite']) for (const x of Object.values(D[g])) if (x.obj === B.id) x.obj = null; schliesse(); speichern(); return zeigeToast('Position gelöscht', vorher); }
+  }
+  if (B.t === 'k') {
+    if (a === 'obj') { leseKredit(); B.obj = B.obj === t.dataset.v ? null : t.dataset.v; return zeichneKredit(); }
+    if (a === 'speichern') return speichereKredit();
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.kredite[B.id]; schliesse(); speichern(); return zeigeToast('Kredit gelöscht', vorher); }
+  }
+  if (B.t === 'e') {
+    if (a === 'seite') { offen = {}; return blattEinst(t.dataset.v); }
+    if (a === 'schalt') return setzeE(t.dataset.k, D.e[t.dataset.k] ? 0 : 1);
+    if (a === 'setz') { const k = t.dataset.k; return setzeE(k, k === 'spanne' ? +t.dataset.v : t.dataset.v); }
+    if (a === 'bereich') { const v = t.dataset.v, aus = D.e.aus.includes(v) ? D.e.aus.filter(x => x !== v) : D.e.aus.concat(v); D.e.aus = aus; D.e = normE(D.e); if (aus.includes(ansicht)) zeige('start'); speichern(false); return blattEinst('ber'); }
+    if (a === 'sichern') return sichern();
+    if (a === 'einlesen') return $('#datei').click();
+    if (a === 'zurueck-zu') {
+      const x = versionen()[+t.dataset.i]; if (!x) return;
+      if (!confirm('Stand vom ' + uhrzeit(x.t) + ' wiederherstellen? Was du danach eingetragen hast, ist dann weg (bleibt aber als Kopie).')) return;
+      const vorher = JSON.stringify(D), e = D.e; D = norm(JSON.parse(x.d)); D.e = e; schliesse(); speichern(); return zeigeToast('Stand wiederhergestellt', vorher);
+    }
+    if (a === 'allesweg') { if (!confirm('Wirklich alle Daten löschen? Die Kopien auf diesem Gerät bleiben, damit lässt es sich rückgängig machen.')) return; const vorher = JSON.stringify(D), e = D.e; D = leer(); D.e = e; schliesse(); speichern(); return zeigeToast('Alles gelöscht', vorher); }
+  }
+});
+/* Enter im Feld speichert */
+dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input') && B && B.t !== 'e') { e.preventDefault(); dlg.querySelector('[data-b="speichern"]')?.click(); } });
+
+/* ---------- Sicherung ---------- */
+/* Hinweis auf der Übersicht: Änderungen sind noch nicht gesichert (Einstellungen → Sicherung → Erinnern) */
+function backupFaellig() {
+  if (!unsicher() || D.e.erinn === 'aus') return false;
+  const tage = { sofort: 0, tag: 1, woche: 7 }[D.e.erinn];
+  return Date.now() - (D.offen || D.gAm) >= tage * 864e5;
+}
+async function sichern() {
+  const name = 'Bilanz-Sicherung-' + heute() + '.json';
+  const text = JSON.stringify({ app: 'bilanz', version: VERSION, exportiert: new Date().toISOString(), daten: { ...D, gAm: undefined, sAm: undefined, offen: undefined } }, null, 1);
+  const datei = new File([text], name, { type: 'application/json' });
+  try {
+    /* iPhone: Teilen-Menü mit „In Dateien sichern“ (iCloud Drive); sonst als Download */
+    if (navigator.canShare && navigator.canShare({ files: [datei] })) await navigator.share({ files: [datei], title: name });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  D.sAm = Date.now(); D.offen = 0; speichern(false);
+  if (B && B.t === 'e') blattEinst(B.seite);
+  zeigeToast('Sicherung gespeichert', false);
+}
+$('#datei').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (!j || j.app !== 'bilanz' || !j.daten) throw new Error();
+    const neu = norm(j.daten), vorher = JSON.stringify(D);
+    for (const g of ['posten', 'buch', 'werte', 'kredite']) Object.assign(D[g], neu[g]);
+    if (neu.seit < D.seit) D.seit = neu.seit;
+    /* Einstellungen aus der Sicherung nur, wenn hier noch nichts eingetragen war (neues Gerät) */
+    if (!JSON.parse(vorher).werte || !Object.keys(JSON.parse(vorher).werte).length) D.e = neu.e;
+    schliesse(); speichern();
+    zeigeToast('Sicherung eingelesen', vorher);
+  } catch (err) { alert('Diese Datei ist keine Sicherung von Bilanz.'); }
+});
+
+/* ---------- Rückgängig ---------- */
+let toastZeit = 0;
+/* vorher: Stand für „Rückgängig“; sichernKnopf: statt dessen „Sichern“ (Erinnerung nach jeder Änderung) */
+function zeigeToast(text, vorher, sichernKnopf) {
+  const t = $('#toast'), k = $('#toast-b');
+  $('#toast-t').textContent = text;
+  k.hidden = !vorher && !sichernKnopf;
+  k.textContent = vorher ? 'Rückgängig' : 'In iCloud sichern';
+  k.onclick = vorher ? () => { const e = D.e; D = norm(JSON.parse(vorher)); D.e = e; t.hidden = true; speichern(); } : () => { t.hidden = true; sichern(); };
+  t.hidden = false;
+  clearTimeout(toastZeit);
+  toastZeit = setTimeout(() => { t.hidden = true; }, vorher || sichernKnopf ? 5000 : 2200);
+}
+
+/* ---------- Bedienung ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a],[data-fold],[data-tab]');
+  if (!t || dlg.contains(t)) return;
+  if (t.dataset.tab) return zeige(t.dataset.tab);
+  if (t.dataset.fold) { offen[t.dataset.fold] = !offen[t.dataset.fold]; return render(); }
+  const a = t.dataset.a, id = t.dataset.id;
+  if (a === 'zu') return zeige(t.dataset.v);
+  if (a === 'neu') return blattBuchung();
+  if (a === 'posten') return blattBuchung(id, 'p');
+  if (a === 'buch') return blattBuchung(id, 'b');
+  if (a === 'wert') return blattWert(id);
+  if (a === 'kredit') return blattKredit(id);
+  if (a === 'sichern') return sichern();
+  if (a === 'mon') { mSel = mPlus(mSel, +t.dataset.d); offen = {}; return render(); }
+  if (a === 'monat') { mSel = t.dataset.m; offen = {}; return render(); }
+});
+$('#kopf').addEventListener('click', () => ({ start: blattEinst, fluss: () => blattBuchung(), verm: () => blattWert(), kred: () => blattKredit() })[ansicht]());
+window.addEventListener('hashchange', () => zeige(location.hash.slice(1)));
+/* Monatswechsel bei offener App: beim Zurückkommen neu zeichnen */
+let zuletzt = heute();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && heute() !== zuletzt) { if (mSel === monat(zuletzt)) mSel = monat(); zuletzt = heute(); render(); } });
+
+/* ---------- Start ---------- */
+anwenden();
+zeige(location.hash.slice(1) || D.e.start);
+/* iOS bitten, den Speicher nicht von selbst zu leeren */
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  /* neue Version: einmal neu laden, aber nie bei offenem Blatt */
+  /* beim allerersten Besuch übernimmt der Service Worker auch, dann aber ohne Neuladen */
+  const hatte = !!navigator.serviceWorker.controller;
+  let neu = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (neu || !hatte) return; neu = true;
+    const los = () => dlg.open ? setTimeout(los, 1000) : location.reload();
+    los();
+  });
+}
+window.Bilanz = { fluss, kPlan, kAm, nettoAm, daten: () => D };   // für die Tests
+})();
+</script>
+</body>
+</html>

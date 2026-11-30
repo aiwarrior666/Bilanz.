@@ -198,6 +198,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   const wId = await ev(() => Object.entries(Bilanz.daten().werte).find(([, w]) => w.name === 'Wohnung')[0]);
   const r = await page.evaluate(id => Bilanz.rendite(id), wId);
   gleich([r.E, r.K, r.Z, r.ek], [1550000, 300000, 591681, 10000000], 'Rendite: Miete, Kosten, Zinsen, Eigenkapital');
+  // Rendite ist seit Version 5 abgeschaltet (Wunsch: Finanzübersicht, keine Wirtschaftlichkeit) und lässt sich einschalten
+  await tab('verm');
+  pruef(!(await text('#v-verm')).includes('aufs Eigenkapital'), 'Rendite in der Vorgabe aus');
+  await tab('start'); await seite('verm'); await page.click('#dlg [data-k="rend"]'); await zu();
   await tab('verm');
   const vr = await text('#v-verm');
   pruef(vr.includes('5,2 %') && vr.includes('6,6 % aufs Eigenkapital') && vr.includes('nach Kosten und Zinsen 6.583 €'), 'Rendite im Vermögen');
@@ -234,6 +238,112 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(dd, [[{ d: '2026-09-30', v: 500000 }, { d: '2026-11-15', v: 510000 }], [{ d: '2026-10-31', v: 2000000 }, { d: '2026-11-15', v: 2100000 }], [{ d: '2026-10-31', v: 20000000 }, { d: '2026-11-15', v: 19900000 }], 2], 'Stände aus dem Monatsabschluss, leere bleiben');
   gleich(await ev(() => Bilanz.abschlussFehlt()), 0, 'nach dem Abschluss fehlt nichts');
 
+  // Version 5: Kredit nach Plan. 120.000 am 15.5.2025, 4 %, Laufzeit 5 Jahre, davon 1 Jahr tilgungsfrei, gleiche Tilgung.
+  // Tilgungsfrei bis 15.5.2026 → erste Tilgung 30.6.2026; (60 − 12) ÷ 3 = 16 Raten je 120.000 ÷ 16 = 7.500, letzte am 31.3.2030; mit 4 Terminen davor 20 Termine.
+  // Zinsen: 30.6.2025 anteilig 45 Zinstage: 120.000 × 4 % × 45 ÷ 360 = 600; danach je Quartal 1 %: 1.200 (Sep., Dez. 2025, März, Juni 2026);
+  // 30.9.2026: 112.500 × 1 % = 1.125, Rest 105.000 (heute); 31.12.2026: 1.050 Zinsen + 7.500 Tilgung = 8.550, Rest 97.500
+  const vorN = await ev(() => Bilanz.nettoAm('2026-11-15')), vorD = await ev(() => Bilanz.fluss('2026-12')), vorNov = await ev(() => Bilanz.fluss('2026-11').rest), vorF = await ev(() => Bilanz.abschlussFehlt());
+  await tab('kred'); await page.click('#kopf');
+  await page.fill('#f-name', 'Plankredit'); await chip('art', 'plan');
+  gleich(await page.inputValue('#f-name'), 'Plankredit', 'Name bleibt beim Wechsel der Berechnung');
+  await page.fill('#f-summe', '120.000'); await page.fill('#f-ab', '2025-05-15'); await page.fill('#f-zins', '4'); await page.fill('#f-lauf', '5'); await page.fill('#f-frei', '5');
+  await speichern();
+  pruef((await text('#dlg .err')).includes('kürzer sein als die Laufzeit'), 'tilgungsfrei kürzer als die Laufzeit');
+  await page.fill('#f-frei', '1'); await chip('tilg', 'gleich');
+  const vs = await text('#dlg');
+  pruef(vs.includes('Restschuld heute 105.000,00 €') && vs.includes('nächste Zahlung am 31.12.: 8.550,00 €') && vs.includes('Erste Tilgung am 30.6., letzte Rate am 31.3.30'), 'Vorschau im Blatt');
+  await speichern();
+  const plan = () => ev(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Plankredit'), t = Bilanz.kTermine(k); return { t: t.slice(0, 6).map(x => [x.d, x.zins, x.tilg]), n: t.length, ende: [t[t.length - 1].d, t[t.length - 1].rest], am: ['2025-05-14', '2026-06-29', '2026-06-30', '2026-11-15'].map(d => Bilanz.kAm(k, d)), p: Bilanz.kPlan(k), feld: [k.art, k.ab, k.lauf, k.frei, k.tilg, k.st.length] }; });
+  let pl = await plan();
+  gleich(pl.t, [['2025-06-30', 60000, 0], ['2025-09-30', 120000, 0], ['2025-12-31', 120000, 0], ['2026-03-31', 120000, 0], ['2026-06-30', 120000, 750000], ['2026-09-30', 112500, 750000]], 'Plan: Zinsen und Tilgung je Quartalsende');
+  gleich([pl.n, pl.ende], [20, ['2030-03-31', 0]], 'Plan: 20 Termine, letzte Rate 31.3.2030');
+  gleich(pl.am, [null, 12000000, 11250000, 10500000], 'Plan: Restschuld vor der Aufnahme, vor und nach der ersten Tilgung, heute');
+  // ab heute: 14 Raten, Restschuld davor 105.000, 97.500, …, 7.500 = 7.500 × (1 + … + 14) = 787.500 → 1 % davon 7.875 Zinsen; Nov. 2026 bis März 2030 = 40 Monate
+  gleich(pl.p, { n: 40, z: 787500, ende: '2030-03' }, 'Plan: schuldenfrei und Zinsen bis dahin');
+  gleich(await ev(() => Bilanz.nettoAm('2026-11-15')), vorN - 10500000, 'Plan: Restschuld zählt im Nettovermögen');
+  gleich(await ev(() => Bilanz.fluss('2026-11').rest), vorNov, 'Plan: im November keine Zahlung');
+  f = await ev(() => Bilanz.fluss('2026-12'));
+  gleich([f.Z - vorD.Z, f.T - vorD.T, f.rest - vorD.rest], [105000, 750000, -855000], 'Plan: Zinsen und Tilgung im Dezember');
+  gleich(await ev(() => Bilanz.abschlussFehlt()), vorF, 'Plan: braucht keinen Monatsabschluss');
+  const kp = await text('#v-kred');
+  // getilgt 15.000 von 120.000 = 12,5 → 13 %
+  pruef(kp.includes('nach Plan') && kp.includes('Nächste Zahlung') && kp.includes('8.550,00 €') && kp.includes('1.050 € Zinsen · 7.500 € Tilgung') && kp.includes('März 2030') && kp.includes('13 % getilgt'), 'Plan im Bereich Kredite');
+  await page.click('#v-kred [data-a="abschluss"]');
+  pruef(!(await text('#dlg')).includes('Plankredit'), 'Plan: nicht im Monatsabschluss');
+  await page.click('#dlg [data-b="zu"]');
+  // Umschalter „Gleiche Rate“ (Annuität): A = 120.000 × 0,01 ÷ (1 − 1,01^−16) = 8.153,35
+  // 30.6.2026: 1.200 Zinsen, 6.953,35 Tilgung, Rest 113.046,65; 30.9.2026: 1.130,47 Zinsen, 7.022,88 Tilgung, Rest 106.023,77; 31.12.2026: 1.060,24 Zinsen
+  await page.click('#v-kred [data-a="kredit"]:has-text("Plankredit")'); await chip('tilg', 'rate'); await speichern();
+  pl = await plan();
+  gleich([pl.t[4], pl.t[5], pl.am[3], pl.n, pl.ende], [['2026-06-30', 120000, 695335], ['2026-09-30', 113047, 702288], 10602377, 20, ['2030-03-31', 0]], 'Gleiche Rate: Annuität');
+  gleich(await ev(() => { const x = Bilanz.fluss('2026-12').kred.find(k => k.name === 'Plankredit'); return [x.zins, x.tilg, x.rate]; }), [106024, 709311, 815335], 'Gleiche Rate im Dezember');
+  await page.click('#v-kred [data-a="kredit"]:has-text("Plankredit")');
+  pruef(await page.$eval('#dlg [data-f="tilg"][data-v="rate"]', b => b.getAttribute('aria-pressed') === 'true'), 'Umschalter gemerkt');
+  await chip('tilg', 'gleich'); await speichern();
+  await page.reload();
+  gleich((await plan()).feld, ['plan', '2025-05-15', 60, 12, 'gleich', 0], 'Plan bleibt nach dem Neuladen');
+
+  // Offene Verbindlichkeit: Steuer 12.000, fällig am 10.12.2026. Zählt als Schuld und steht im Dezember im Cashflow.
+  await tab('kred'); await page.click('#kopf'); await page.click('#dlg [data-b="art"][data-v="verb"]');
+  gleich(await ev(() => document.activeElement.id), 'f-name', 'Verbindlichkeit: Fokus im Namen');
+  await page.fill('#f-name', 'Steuer'); await page.fill('#f-b', '12.000'); await speichern();
+  pruef((await text('#dlg .err')).includes('Fälligkeit'), 'Verbindlichkeit braucht eine Fälligkeit');
+  await page.fill('#f-d', '2026-12-10'); await speichern();
+  gleich(await ev(() => Bilanz.nettoAm('2026-11-15')), vorN - 10500000 - 1200000, 'Verbindlichkeit zählt als Schuld');
+  f = await ev(() => Bilanz.fluss('2026-12'));
+  gleich([f.V, f.rest - vorD.rest], [1200000, -855000 - 1200000], 'Verbindlichkeit im Cashflow im Monat der Fälligkeit');
+  gleich(await ev(() => Bilanz.fluss('2026-11').V), 0, 'nicht in anderen Monaten');
+  const kv = await text('#v-kred');
+  pruef(kv.includes('Offene Verbindlichkeiten12.000 €') && kv.includes('fällig 10.12.'), 'Verbindlichkeit im Bereich Kredite');
+  // Zahlungen auf der Übersicht. November: Praxiskredit 2.000 + Darlehen Wohnung 1.000 + Hausgeld 250 = 3.250
+  // Dezember: Steuer 12.000 + Plankredit 8.550 + 2.000 + 1.000 + 250 = 23.800
+  const za = await ev(() => Bilanz.zahlungen(2).map(z => [z.m, z.S, z.p.map(x => x.name)]));
+  gleich(za, [['2026-11', 325000, ['Praxiskredit', 'Darlehen Wohnung', 'Hausgeld']], ['2026-12', 2380000, ['Steuer', 'Plankredit', 'Praxiskredit', 'Darlehen Wohnung', 'Hausgeld']]], 'Zahlungen je Monat, das Größte zuerst');
+  await tab('start');
+  let sz = await text('#v-start');
+  pruef(sz.includes('Zahlungenbis April 2027') && sz.includes('Steuer 12.000 € · Plankredit 8.550 € · Praxiskredit 2.000 € · und 2 mehr23.800 €'), 'Zahlungen auf der Übersicht');
+  pruef(sz.includes('Schulden') && sz.includes('Offene VerbindlichkeitenSteuer−12.000 €'), 'Verbindlichkeit auf der Übersicht');
+  // ein Tipp auf den Monat zeigt ihn im Cashflow
+  await page.click('#v-start [data-a="zmon"][data-m="2026-12"]');
+  const fd = await text('#v-fluss');
+  pruef(fd.includes('Dezember 2026') && fd.includes('Verbindlichkeiten12.000 €') && fd.includes('nach Kosten, Zinsen, Tilgung und Fälligem') && fd.includes('am 31.12. · Zinsen 1.050 € · Tilgung 7.500 €'), 'Dezember im Cashflow');
+  gleich(await ev(() => document.querySelector('#scroll').scrollWidth <= document.querySelector('#scroll').clientWidth), true, 'fünf Kacheln passen');
+  // überfällig: Handwerker 3.000, fällig am 2.11.; steht oben in den Zahlungen und als Hinweis; „Bezahlt“ nimmt ihn aus den Schulden, im November bleibt er stehen
+  await tab('kred'); await page.click('#v-kred [data-a="verb"]:not([data-id])');
+  await page.fill('#f-name', 'Handwerker'); await page.fill('#f-b', '3000'); await page.fill('#f-d', '2026-11-02'); await speichern();
+  pruef((await text('#v-kred')).includes('überfällig seit 2.11.'), 'überfällig im Bereich Kredite');
+  await tab('start');
+  sz = await text('#v-start');
+  pruef(sz.includes('Handwerker ist überfällig (3.000 €)'), 'Hinweis überfällig');
+  // der 2.11. liegt im laufenden Monat: steht dort, nicht unter „Überfällig“ (das sind frühere Monate)
+  gleich(await ev(() => Bilanz.zahlungen(1).map(z => [z.m, z.S])), [['2026-11', 625000]], 'fällig im laufenden Monat');
+  await ev(() => { const d = JSON.parse(localStorage.getItem('bilanz.v1')); d.verb.alt = { name: 'Alte Rechnung', b: 50000, d: '2026-09-20' }; localStorage.setItem('bilanz.v1', JSON.stringify(d)); });
+  await page.reload();
+  gleich(await ev(() => Bilanz.zahlungen(1).map(z => [z.m, z.S])), [['', 50000], ['2026-11', 625000]], 'frühere Monate unter Überfällig');
+  pruef((await text('#v-start')).includes('ÜberfälligAlte Rechnung 500 €'), 'Überfällig auf der Übersicht');
+  await tab('kred'); await page.click('#v-kred [data-a="verb"]:has-text("Handwerker")'); await page.click('#dlg [data-b="bezahlt"]');
+  gleich(await ev(() => [Bilanz.nettoAm('2026-11-15'), Bilanz.fluss('2026-11').V, Bilanz.zahlungen(1)[1].S]), [vorN - 10500000 - 1200000 - 50000, 300000, 325000], 'bezahlt: keine Schuld mehr, bleibt im Cashflow des Monats');
+  pruef((await text('#v-kred')).includes('Bezahlt1'), 'Bezahltes in der Klappzeile');
+  await page.reload();
+  gleich(await ev(() => Object.values(Bilanz.daten().verb).map(x => [x.name, x.b, x.d, x.bez]).sort()), [['Alte Rechnung', 50000, '2026-09-20', null], ['Handwerker', 300000, '2026-11-02', '2026-11-15'], ['Steuer', 1200000, '2026-12-10', null]], 'Verbindlichkeiten bleiben nach dem Neuladen');
+  // Sicherung: Verbindlichkeiten und Plan kommen mit
+  await tab('start'); await seite('sich');
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#dlg [data-b="sichern"]')]);
+  await zu();
+  const datei2 = path.join(os.tmpdir(), 'bilanz-test2.json'); await dl2.saveAs(datei2);
+  const stand = await ev(() => [Bilanz.nettoAm('2026-11-15'), Bilanz.fluss('2026-12').rest]);
+  await ev(() => localStorage.clear());
+  await page.reload();
+  await page.setInputFiles('#datei', datei2);
+  await page.waitForTimeout(200);
+  gleich(await ev(() => [Bilanz.nettoAm('2026-11-15'), Bilanz.fluss('2026-12').rest]), stand, 'Sicherung mit Plan und Verbindlichkeiten');
+  // Einstellungen: Zahlungen abschalten, Zeitraum 3 Monate
+  await tab('start'); await seite('start'); await page.click('#dlg [data-k="zMon"][data-v="3"]'); await zu();
+  pruef((await text('#v-start')).includes('Zahlungenbis Januar 2027'), 'Zahlungen für 3 Monate');
+  await seite('start'); await page.click('#dlg [data-k="zZahl"]'); await zu();
+  pruef(!(await text('#v-start')).includes('Zahlungenbis'), 'Zahlungen abgeschaltet');
+  await seite('start'); await page.click('#dlg [data-k="zZahl"]'); await zu();
+
   // 320 px: nichts seitlich wischbar, in allen Ansichten und Blättern
   await page.setViewportSize({ width: 320, height: 640 });
   for (const v of ['start', 'fluss', 'verm', 'kred']) {
@@ -250,7 +360,12 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await tab('fluss'); await page.click('#v-fluss [data-a="kost"]');
   gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.open && d.scrollWidth <= d.clientWidth; }), true, '320 px Kosten');
   await page.click('#dlg [data-b="zu"]');
-  for (const k of ['sich', 'darst', 'ber', 'start', 'fluss', 'kred']) {
+  await tab('kred'); await page.click('#kopf'); await chip('art', 'plan');
+  gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.open && d.scrollWidth <= d.clientWidth; }), true, '320 px Kredit nach Plan');
+  await page.click('#dlg [data-b="art"][data-v="verb"]');
+  gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.open && d.scrollWidth <= d.clientWidth; }), true, '320 px Verbindlichkeit');
+  await page.click('#dlg [data-b="zu"]');
+  for (const k of ['sich', 'darst', 'ber', 'start', 'fluss', 'verm', 'kred']) {
     await tab('start'); await page.click('#kopf'); await page.click(`#dlg [data-b="seite"][data-v="${k}"]`);
     gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.scrollWidth <= d.clientWidth; }), true, '320 px Einstellungen ' + k);
     await page.click('#dlg [data-b="zu"]');

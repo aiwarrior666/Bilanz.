@@ -177,6 +177,7 @@ dialog:focus,dialog:focus-visible{outline:none}
 .li.ab:active{opacity:1}
 .li.ab input{grid-column:2;grid-row:1/3;text-align:right;padding:9px 12px;min-height:40px;font-variant-numeric:tabular-nums}
 .figs.vier{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.figs.vier .fig:last-child:nth-child(odd){grid-column:1/-1}
 
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:7vh 8px 0}
 .empty .e-ic{width:60px;height:60px;border-radius:50%;background:color-mix(in srgb,var(--amb-c) 17%,transparent);color:var(--amb-c);display:grid;place-items:center;margin-bottom:6px;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--amb-c) 30%,transparent),0 0 44px -8px color-mix(in srgb,var(--amb-c) 55%,transparent)}
@@ -286,7 +287,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 4;
+const VERSION = 5;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -304,6 +305,9 @@ const mVoll = m => mName(m) + ' ' + m.slice(0, 4);
 const monatsEnde = m => m + '-' + pad(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate());
 const datKurz = d => +d.slice(8, 10) + '.' + +d.slice(5, 7) + '.' + (d.slice(0, 4) === heute().slice(0, 4) ? '' : d.slice(2, 4));
 /* volle Monate zwischen zwei Tagen (Raten fallen einmal je Monat an) */
+/* Tag plus n Monate (der 31. wird zum Monatsende) und Zinstage nach deutscher Bankrechnung: jeder Monat 30, das Jahr 360 Tage */
+const tagPlus = (d, n) => { const m = mPlus(monat(d), n), e = monatsEnde(m), t = m + d.slice(7); return t > e ? e : t; };
+const tage30 = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 360 + (+b.slice(5, 7) - +a.slice(5, 7)) * 30 + Math.min(30, +b.slice(8, 10)) - Math.min(30, +a.slice(8, 10));
 const monateZw = (a, b) => Math.max(0, mIdx(b) - mIdx(a) - (+b.slice(8, 10) < +a.slice(8, 10) ? 1 : 0));
 /* Monate bis zu einem Zeitpunkt: „14 Monaten“, ab zwei Jahren „2 J 3 M“ */
 const inM = n => n === 1 ? '1 Monat' : n <= 24 ? n + ' Monaten' : dauer(n);
@@ -331,6 +335,9 @@ const leseEur = s => {
   const n = Number(s);
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 };
+/* Jahre mit Komma („7,5“) → Monate */
+const leseJahre = s => { s = String(s ?? '').trim().replace(',', '.'); if (!s) return 0; const n = Number(s); return Number.isFinite(n) && n >= 0 && n <= 60 ? Math.round(n * 12) : null; };
+const jahreFeld = m => m ? String(Math.round(m / 12 * 100) / 100).replace('.', ',') : '';
 const leseZins = s => { s = String(s ?? '').trim().replace('%', '').replace(',', '.'); if (!s) return 0; const n = Number(s); return Number.isFinite(n) && n >= 0 && n < 100 ? n : null; };
 const zinsTxt = z => zahl(z, z % 1 ? 2 : 0).replace(/(,\d)0$/, '$1') + ' %';
 const centFeld = c => c == null ? '' : zahl(c / 100, c % 100 ? 2 : 0);
@@ -370,10 +377,14 @@ const RH_K = { 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'j
 /* ---------- Speicher ---------- */
 /* posten: wiederkehrende Einnahme { kat, name, rh Monate, ab 'JJJJ-MM', bis?, obj?, kost, hist [{ ab, b }] } (Betrag je Zeitraum: eine Mieterhöhung ändert nicht die Vergangenheit)
    buch: einmalige Einnahme { kat, name, b, d, obj?, kost }   kost = 1: laufende Kosten eines Objekts statt Einnahme
-   werte: { name, typ, st [{ d, v }] }   kredite: { name, rate, zins, summe?, obj?, bind?, st [{ d, v }] }   obj = Kennung einer Immobilie oder der Praxis, bind = letzter Monat der Zinsbindung */
+   werte: { name, typ, st [{ d, v }] }   kredite: { name, rate, zins, summe?, obj?, bind?, st [{ d, v }] }   obj = Kennung einer Immobilie oder der Praxis, bind = letzter Monat der Zinsbindung
+   Kredit nach Plan (Version 5): art 'plan', summe, ab (Tag der Aufnahme), lauf und frei (Laufzeit und tilgungsfreie Zeit in Monaten), tilg 'gleich' (gleiche Tilgung) oder 'rate' (gleiche Rate);
+     Zinsen und Tilgung am Quartalsende, die Restschuld rechnet die App (kTermine), Stände braucht er nicht
+   verb: offene Verbindlichkeit { name, b, d Fälligkeit, bez? Tag, an dem sie bezahlt wurde } */
+const GRUPPEN = ['posten', 'buch', 'werte', 'kredite', 'verb'];
 /* Einstellungen mit Vorgaben; normE lässt nur gültige Werte durch */
-const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zVerlauf: 1, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
-const E_WAHL = { theme: ['system', 'hell', 'dunkel'], akz: ['blau', 'gruen', 'indigo', 'orange', 'graphit'], start: ['start', 'fluss', 'verm', 'kred'], spanne: [6, 12, 24, 0], ksort: ['rest', 'name', 'frei'], erinn: ['sofort', 'tag', 'woche', 'aus'] };
+const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zVerlauf: 1, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, zZahl: 1, zMon: 6, rend: 0, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
+const E_WAHL = { theme: ['system', 'hell', 'dunkel'], akz: ['blau', 'gruen', 'indigo', 'orange', 'graphit'], start: ['start', 'fluss', 'verm', 'kred'], spanne: [6, 12, 24, 0], zMon: [3, 6, 12], ksort: ['rest', 'name', 'frei'], erinn: ['sofort', 'tag', 'woche', 'aus'] };
 function normE(e) {
   const z = { ...E_STD, aus: [] };
   if (!e || typeof e !== 'object') return z;
@@ -386,7 +397,7 @@ function normE(e) {
   return z;
 }
 /* gAm: letzte Änderung, sAm: letzte Sicherung nach draußen, offen: erste Änderung seit der letzten Sicherung (Millisekunden) */
-const leer = () => ({ posten: {}, buch: {}, werte: {}, kredite: {}, e: normE(), gAm: 0, sAm: 0, offen: 0, seit: heute() });
+const leer = () => ({ posten: {}, buch: {}, werte: {}, kredite: {}, verb: {}, e: normE(), gAm: 0, sAm: 0, offen: 0, seit: heute() });
 const istTag = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const istMon = m => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
 const ganz = n => Number.isFinite(+n) ? Math.round(+n) : 0;
@@ -396,12 +407,18 @@ const NORM = {
   posten: p => { if (!istMon(p.ab) || p.art === 'aus') return null; const hist = (Array.isArray(p.hist) ? p.hist : []).filter(h => h && istMon(h.ab)).map(h => ({ ab: h.ab, b: ganz(h.b) })).sort((a, b) => a.ab < b.ab ? -1 : 1); if (!hist.length) return null; return { kat: String(p.kat || 'Sonstiges'), name: String(p.name || ''), rh: [1, 3, 6, 12].includes(+p.rh) ? +p.rh : 1, ab: p.ab, bis: istMon(p.bis) ? p.bis : null, obj: objId(p.obj), kost: p.kost ? 1 : 0, hist }; },
   buch: b => istTag(b.d) && b.art !== 'aus' ? { kat: String(b.kat || 'Sonstiges'), name: String(b.name || ''), b: ganz(b.b), d: b.d, obj: objId(b.obj), kost: b.kost ? 1 : 0 } : null,
   werte: w => ({ name: String(w.name || 'Position'), typ: TYPEN.includes(w.typ) ? w.typ : 'Sonstiges', st: normSt(w.st) }),
-  kredite: k => ({ name: String(k.name || 'Kredit'), rate: Math.max(0, ganz(k.rate)), zins: Math.max(0, +k.zins || 0), summe: k.summe ? Math.max(0, ganz(k.summe)) : null, obj: objId(k.obj), bind: istMon(k.bind) ? k.bind : null, st: normSt(k.st) })
+  kredite: k => {
+    const z = { name: String(k.name || 'Kredit'), rate: Math.max(0, ganz(k.rate)), zins: Math.max(0, +k.zins || 0), summe: k.summe ? Math.max(0, ganz(k.summe)) : null, obj: objId(k.obj), bind: istMon(k.bind) ? k.bind : null, st: normSt(k.st) };
+    const lauf = Math.max(0, ganz(k.lauf));
+    if (k.art === 'plan' && istTag(k.ab) && lauf && z.summe) Object.assign(z, { art: 'plan', ab: k.ab, lauf, frei: Math.min(lauf - 1, Math.max(0, ganz(k.frei))), tilg: k.tilg === 'rate' ? 'rate' : 'gleich' });
+    return z;
+  },
+  verb: x => istTag(x.d) ? { name: String(x.name || 'Verbindlichkeit'), b: Math.max(0, ganz(x.b)), d: x.d, bez: istTag(x.bez) ? x.bez : null } : null
 };
 function norm(d) {
   const z = leer();
   if (!d || typeof d !== 'object') return z;
-  for (const g of ['posten', 'buch', 'werte', 'kredite']) if (d[g] && typeof d[g] === 'object')
+  for (const g of GRUPPEN) if (d[g] && typeof d[g] === 'object')
     for (const [id, v] of Object.entries(d[g])) if (v && typeof v === 'object') { const n = NORM[g](v); if (n) z[g][id] = n; }
   z.e = normE(d.e);
   for (const k of ['gAm', 'sAm', 'offen']) if (Number.isFinite(d[k])) z[k] = d[k];
@@ -440,7 +457,7 @@ function anwenden() {
   $('#tabs').style.setProperty('--n', sicht.length);
   $('.tabs').hidden = sicht.length < 2;
 }
-const hatDaten = () => ['posten', 'buch', 'werte', 'kredite'].some(g => Object.keys(D[g]).length);
+const hatDaten = () => GRUPPEN.some(g => Object.keys(D[g]).length);
 const objekte = () => Object.entries(D.werte).filter(([, w]) => OBJ_TYPEN.includes(w.typ));
 
 /* ---------- Rechnen ---------- */
@@ -453,10 +470,34 @@ function postenIn(p, m) {
 /* Kredit: Restschuld an einem Tag = letzter Stand davor, je voller Monat Zinsen dazu und Rate ab */
 function kSim(B, zins, rate, n) { const r = zins / 1200; for (let i = 0; i < n && B > 0; i++) B = B + Math.round(B * r) - rate; return Math.max(0, B); }
 /* sim: Raten seit dem letzten Stand abziehen (Einstellungen → Kredite → „Restschuld schätzen“); die Raten im Cashflow rechnen immer so */
-function kAm(k, d, sim = D.e.schaetzen) { let s = null; for (const x of k.st) if (x.d <= d) s = x; return s ? (sim ? kSim(s.v, k.zins, k.rate, monateZw(s.d, d)) : s.v) : null; }
+/* Kredit nach Plan: alle Termine bis zur letzten Rate. Fällig am Quartalsende (Ende März, Juni, September, Dezember).
+   Zinsen je Termin = Restschuld × Zinssatz × Zinstage ÷ 360 (ein volles Quartal 90 Tage, das erste anteilig ab der Aufnahme).
+   Tilgung ab dem ersten Quartalsende nach der tilgungsfreien Zeit, in N = (Laufzeit − tilgungsfrei) ÷ 3 Raten:
+   'gleich' jedes Mal Kreditsumme ÷ N; 'rate' Zinsen und Tilgung zusammen gleich (Annuität A = S × i ÷ (1 − (1 + i)^−N), i = Zinssatz ÷ 4). Die letzte Rate nimmt den Rest. */
+const istPlan = k => k.art === 'plan';
+function kTermine(k) {
+  const frei = tagPlus(k.ab, k.frei), N = Math.max(1, Math.round((k.lauf - k.frei) / 3)), i = k.zins / 400, z = [];
+  let q = mIdx(monat(k.ab)); q += 2 - q % 3;
+  if (monatsEnde(mAus(q)) <= k.ab) q += 3;
+  let B = k.summe, vor = k.ab, n = 0, A = 0;
+  while (B > 0 && z.length < 400) {
+    const d = monatsEnde(mAus(q)), zins = Math.round(B * k.zins * tage30(vor, d) / 36000);
+    let tilg = 0;
+    if (d > frei) {
+      if (++n === 1) A = i ? Math.round(B * i / (1 - Math.pow(1 + i, -N))) : Math.round(B / N);
+      tilg = n >= N ? B : Math.min(B, k.tilg === 'rate' ? Math.max(0, A - zins) : Math.round(k.summe / N));
+    }
+    B -= tilg; z.push({ d, zins, tilg, rest: B }); vor = d; q += 3;
+  }
+  return z;
+}
+function kAm(k, d, sim = D.e.schaetzen) {
+  if (istPlan(k)) { if (d < k.ab) return null; let B = k.summe; for (const t of kTermine(k)) { if (t.d > d) break; B = t.rest; } return B; }
+  let s = null; for (const x of k.st) if (x.d <= d) s = x; return s ? (sim ? kSim(s.v, k.zins, k.rate, monateZw(s.d, d)) : s.v) : null; }
 function kHeute(k) { return kAm(k, heute()) ?? 0; }
 /* Rate im Monat m: ab dem Monat des ersten Stands, solange noch etwas offen ist; die letzte Rate ist nur der Rest */
 function kMonat(k, m) {
+  if (istPlan(k)) { const t = kTermine(k).find(x => monat(x.d) === m); return t ? { rate: t.zins + t.tilg, zins: t.zins, tilg: t.tilg, d: t.d } : null; }
   if (!k.st.length || !k.rate) return null;
   const erst = k.st[0];
   if (m < monat(erst.d)) return null;
@@ -467,6 +508,12 @@ function kMonat(k, m) {
 }
 /* Ab heute: Monate bis schuldenfrei und Zinsen bis dahin */
 function kPlan(k) {
+  if (istPlan(k)) {
+    const off = kTermine(k).filter(t => t.d > heute());
+    if (!off.length) return { n: 0, z: 0 };
+    const ende = monat(off[off.length - 1].d);
+    return { n: mIdx(ende) - mIdx(monat()), z: summe(off.map(t => t.zins)), ende };
+  }
   let B = kHeute(k); const r = k.zins / 1200;
   if (B <= 0) return { n: 0, z: 0 };
   if (!k.rate || k.rate <= Math.round(B * r)) return null;
@@ -477,18 +524,25 @@ function kPlan(k) {
 function wAm(w, d) { let s = null; for (const x of w.st) if (x.d <= d) s = x; return s ? s.v : null; }
 const summe = a => a.reduce((s, x) => s + x, 0);
 const vermAm = d => summe(Object.values(D.werte).map(w => wAm(w, d) ?? 0));
-const schuldAm = d => summe(Object.values(D.kredite).map(k => kAm(k, d) ?? 0));
+const kredAm = d => summe(Object.values(D.kredite).map(k => kAm(k, d) ?? 0));
+/* offene Verbindlichkeiten zählen als Schulden, bis sie bezahlt sind */
+const verbAm = d => summe(Object.values(D.verb).filter(x => !x.bez || x.bez > d).map(x => x.b));
+const schuldAm = d => kredAm(d) + verbAm(d);
 const nettoAm = d => vermAm(d) - schuldAm(d);
 /* Ab diesem Tag haben alle Positionen einen Stand (für Verlauf und Vergleich). Früher fehlte ein Teil, und der Verlauf hätte einen falschen Knick,
    z. B. Kredit mit Stand vom letzten Auszug, Konten erst ab heute eingetragen. */
 function ersterStand(gruppen = ['werte', 'kredite']) {
-  let m = null;
-  for (const g of gruppen) for (const x of Object.values(D[g])) if (x.st.length && (!m || x.st[0].d > m)) m = x.st[0].d;
-  return m;
+  let m = null, p = null;
+  for (const g of gruppen) for (const x of Object.values(D[g])) {
+    /* ein Kredit nach Plan ist seit der Aufnahme bekannt; er zählt nur, wenn sonst nichts da ist */
+    if (istPlan(x)) { if (x.ab <= heute() && (!p || x.ab > p)) p = x.ab; }
+    else if (x.st.length && (!m || x.st[0].d > m)) m = x.st[0].d;
+  }
+  return m || p;
 }
-/* Cashflow eines Monats: Einnahmen gegen laufende Kosten der Objekte und Kreditraten (Zinsen und Tilgung) */
+/* Cashflow eines Monats: Einnahmen gegen laufende Kosten der Objekte, Kreditraten (Zinsen und Tilgung) und Verbindlichkeiten im Monat ihrer Fälligkeit */
 function fluss(m) {
-  const r = { m, ein: [], kost: [], kred: [], E: 0, K: 0, Z: 0, T: 0 };
+  const r = { m, ein: [], kost: [], kred: [], verb: [], E: 0, K: 0, Z: 0, T: 0, V: 0 };
   const dazu = (x, b) => { if (x.kost) { r.kost.push(x); r.K += b; } else { r.ein.push(x); r.E += b; } };
   for (const [id, p] of Object.entries(D.posten)) {
     const b = postenIn(p, m); if (!b) continue;
@@ -499,19 +553,21 @@ function fluss(m) {
     dazu({ id, typ: 'b', kat: x.kat, name: x.name || x.kat, d: x.d, obj: x.obj, kost: x.kost, b: x.b }, x.b);
   }
   for (const [id, k] of Object.entries(D.kredite)) { const q = kMonat(k, m); if (q) { r.kred.push({ id, name: k.name, obj: k.obj, ...q }); r.Z += q.zins; r.T += q.tilg; } }
+  for (const [id, x] of Object.entries(D.verb)) if (monat(x.d) === m) { r.verb.push({ id, name: x.name, d: x.d, b: x.b, bez: x.bez }); r.V += x.b; }
   r.R = r.Z + r.T;
   /* Einstellungen → Cashflow: Tilgung abziehen (Geld, das abgeht) oder nicht (baut Eigenkapital auf) */
-  r.rest = r.E - r.K - r.Z - (D.e.tilgAus ? r.T : 0);
-  r.ein.sort((a, b) => b.b - a.b); r.kost.sort((a, b) => b.b - a.b); r.kred.sort((a, b) => b.rate - a.rate);
+  r.rest = r.E - r.K - r.Z - (D.e.tilgAus ? r.T : 0) - r.V;
+  r.ein.sort((a, b) => b.b - a.b); r.kost.sort((a, b) => b.b - a.b); r.kred.sort((a, b) => b.rate - a.rate); r.verb.sort((a, b) => b.b - a.b);
   return r;
 }
 /* je Objekt (Immobilie, Praxis): Einnahmen, Kosten, Zinsen, Tilgung; Nicht Zugeordnetes unter '' */
 function jeObjekt(f) {
   const g = new Map();
-  const zu = (obj, feld, b) => { const k = obj && D.werte[obj] ? obj : ''; if (!g.has(k)) g.set(k, { E: 0, K: 0, Z: 0, T: 0 }); g.get(k)[feld] += b; };
+  const zu = (obj, feld, b) => { const k = obj && D.werte[obj] ? obj : ''; if (!g.has(k)) g.set(k, { E: 0, K: 0, Z: 0, T: 0, V: 0 }); g.get(k)[feld] += b; };
   f.ein.forEach(x => zu(x.obj, 'E', x.b));
   f.kost.forEach(x => zu(x.obj, 'K', x.b));
   f.kred.forEach(x => { zu(x.obj, 'Z', x.zins); zu(x.obj, 'T', x.tilg); });
+  f.verb.forEach(x => zu('', 'V', x.b));
   return [...g].sort((a, b) => (a[0] === '') - (b[0] === '') || (b[1].E - a[1].E));
 }
 /* Kredite, die einer Position zugeordnet sind, und ihre Restschuld heute */
@@ -536,11 +592,23 @@ function rendite(id) {
 /* Monatsabschluss: Konten, Depots und offene Kredite ohne Stand seit Ende des Vormonats */
 function abschlussFehlt() {
   const grenze = monatsEnde(mPlus(monat(), -1));
-  const alle = [...Object.values(D.werte).filter(w => w.typ === 'Konto' || w.typ === 'Depot'), ...Object.values(D.kredite).filter(k => kHeute(k) > 0)];
+  const alle = [...Object.values(D.werte).filter(w => w.typ === 'Konto' || w.typ === 'Depot'), ...Object.values(D.kredite).filter(k => !istPlan(k) && kHeute(k) > 0)];
   return alle.filter(x => !x.st.length || x.st[x.st.length - 1].d < grenze).length;
 }
 /* Zinsbindung: Monate bis zu ihrem Ende (negativ = abgelaufen) */
 const bindIn = k => k.bind ? mIdx(k.bind) - mIdx(monat()) : null;
+/* Zahlungen, die abgehen: dieser und die nächsten Monate (n zusammen), je Monat Kreditraten, offene Verbindlichkeiten und laufende Kosten, das Größte zuerst.
+   Monate ohne Zahlung fehlen. Offene Verbindlichkeiten aus früheren Monaten stehen unter m = '' (überfällig). */
+function zahlungen(n = D.e.zMon) {
+  const z = [], alt = Object.entries(D.verb).filter(([, x]) => !x.bez && monat(x.d) < monat()).map(([id, x]) => ({ id, name: x.name, b: x.b, art: 'v' }));
+  if (alt.length) z.push({ m: '', p: alt.sort((a, b) => b.b - a.b), S: summe(alt.map(x => x.b)) });
+  for (let i = 0; i < n; i++) {
+    const m = mPlus(monat(), i), f = fluss(m);
+    const p = [...f.kred.map(x => ({ id: x.id, name: x.name, b: x.rate, art: 'k' })), ...f.verb.filter(x => !x.bez).map(x => ({ id: x.id, name: x.name, b: x.b, art: 'v' })), ...f.kost.map(x => ({ id: x.id, name: x.name, b: x.b, art: 'o' }))].sort((a, b) => b.b - a.b);
+    if (p.length) z.push({ m, p, S: summe(p.map(x => x.b)) });
+  }
+  return z;
+}
 
 /* ---------- Graphen ---------- */
 /* weiche Kurve ohne Überschwingen (monoton, Fritsch-Carlson) */
@@ -580,7 +648,10 @@ const li = (attr, n, s, v, w = '', extra = '') => `<button class="li" ${attr}><s
 const leerSeite = (ic, titel, text, knoepfe) => `<div class="empty"><div class="e-ic">${ICON[ic]}</div><h2>${titel}</h2><p>${text}</p>${knoepfe}</div>`;
 const vglZeile = (dif, vm, gutWennFaellt, vorn = '') => `<span class="sub">${vorn}<b class="${farbe(gutWennFaellt ? -dif : dif)}">${signed(dif)}</b> seit Ende ${mName(vm)}</span>`;
 /* Einnahmen, Kosten, Zinsen und Tilgung eines Monats als kurzer Nebentext */
-const zt = (e, z, t, eName = 'Einnahmen', k = 0) => [e ? eName + ' ' + eur0(e) : '', k ? 'Kosten ' + eur0(k) : '', z ? 'Zinsen ' + eur0(z) : '', t ? 'Tilgung ' + eur0(t) : ''].filter(Boolean).join(' · ');
+const zt = (e, z, t, eName = 'Einnahmen', k = 0, v = 0) => [e ? eName + ' ' + eur0(e) : '', k ? 'Kosten ' + eur0(k) : '', z ? 'Zinsen ' + eur0(z) : '', t ? 'Tilgung ' + eur0(t) : '', v ? 'Fällig ' + eur0(v) : ''].filter(Boolean).join(' · ');
+const mJahr = m => mName(m) + (m.slice(0, 4) !== monat().slice(0, 4) ? ' ' + m.slice(0, 4) : '');
+/* „fällig 31.12.“ oder rot „überfällig seit 3.11.“ */
+const faellig = x => x.d < heute() ? `<span class="neg">überfällig seit ${datKurz(x.d)}</span>` : x.d === heute() ? 'heute fällig' : 'fällig ' + datKurz(x.d);
 /* Zeile, die zum Monatsabschluss führt (Vermögen und Kredite) */
 const abschlussZeile = () => `<div class="card"><button class="li ov" data-a="abschluss" style="--c:var(--accent)"><span class="ic">${ICON.kal}</span><span class="n">Monatsabschluss</span><span class="s">alle Stände in einem Blatt</span><span class="v pfeil">${ICON.rechts}</span></button></div>`;
 
@@ -588,7 +659,7 @@ function renderStart() {
   const v = $('#v-start');
   if (!hatDaten()) {
     v.innerHTML = leerSeite('start', 'Alles auf einen Blick', 'Trag deine Immobilien, die Praxis, Depots und Konten ein, dazu die Kredite und die Einnahmen aus Mieten und Praxis. Bilanz. rechnet Nettovermögen und Cashflow.',
-      `<div class="stack"><button class="primary" data-a="wert">Immobilie, Praxis, Depot, Konto</button><button class="ghost" data-a="kredit">Kredit</button><button class="ghost" data-a="neu">Einnahme</button></div>`);
+      `<div class="stack"><button class="primary" data-a="wert">Immobilie, Praxis, Depot, Konto</button><button class="ghost" data-a="kredit">Kredit oder Verbindlichkeit</button><button class="ghost" data-a="neu">Einnahme</button></div>`);
     return;
   }
   const t = heute(), m = monat(), vm = mPlus(m, -1);
@@ -603,6 +674,7 @@ function renderStart() {
       if (n == null || n > 24 || kHeute(k) <= 0) continue;
       hw.push(`<div class="hinweis"><span>Zinsbindung ${esc(k.name)} ${n < 0 ? 'ist abgelaufen' : n === 0 ? 'endet diesen Monat' : 'endet in ' + inM(n)}</span><button data-a="kredit" data-id="${esc(id)}">${n < 0 ? 'Eintragen' : 'Ansehen'}</button></div>`);
     }
+    for (const [id, x] of Object.entries(D.verb)) if (!x.bez && x.d < t) hw.push(`<div class="hinweis"><span>${esc(x.name)} ist überfällig (${eur0(x.b)})</span><button data-a="verb" data-id="${esc(id)}">Ansehen</button></div>`);
     const fehlt = abschlussFehlt();
     if (fehlt) hw.push(`<div class="hinweis"><span>Monatsabschluss ${mName(vm)}: ${fehlt === 1 ? '1 Stand fehlt' : fehlt + ' Stände fehlen'}</span><button data-a="abschluss">Eintragen</button></div>`);
   }
@@ -621,7 +693,14 @@ function renderStart() {
     h += `<div class="card chart">${linieSVG(werte, marken)}</div>`;
   }
   /* Gegenüberstellung: Vermögen nach Art gegen die Kredite */
-  h += `<div class="figs"><button class="fig go" data-a="zu" data-v="verm"><b>${eur0(verm)}</b><span><i style="background:var(--c-verm)"></i>Vermögen</span></button><button class="fig go" data-a="zu" data-v="kred"><b>${eur0(schuld)}</b><span><i style="background:var(--c-kred)"></i>Kredite</span></button></div>`;
+  h += `<div class="figs"><button class="fig go" data-a="zu" data-v="verm"><b>${eur0(verm)}</b><span><i style="background:var(--c-verm)"></i>Vermögen</span></button><button class="fig go" data-a="zu" data-v="kred"><b>${eur0(schuld)}</b><span><i style="background:var(--c-kred)"></i>${verbAm(t) ? 'Schulden' : 'Kredite'}</span></button></div>`;
+  /* Zahlungen, die abgehen: dieser und die kommenden Monate; ein Tipp zeigt den Monat im Cashflow */
+  const zs = D.e.zZahl ? zahlungen() : [];
+  if (zs.length) {
+    h += `<div class="sec">Zahlungen<span>bis ${mJahr(mPlus(m, D.e.zMon - 1))}</span></div><div class="card">`;
+    h += zs.map(z => `<button class="li" ${z.m ? `data-a="zmon" data-m="${z.m}"` : 'data-a="zu" data-v="kred"'}><span class="n${z.m ? '' : ' neg'}">${z.m ? mJahr(z.m) : 'Überfällig'}</span><span class="s">${z.p.slice(0, 3).map(x => esc(x.name) + ' ' + eur0(x.b)).join(' · ')}${z.p.length > 3 ? ' · und ' + (z.p.length - 3) + ' mehr' : ''}</span><span class="v">${eur0(z.S)}</span></button>`).join('');
+    h += `</div>`;
+  }
   const typen = TYPEN.map(ty => { const ws = Object.entries(D.werte).filter(([, w]) => w.typ === ty); return [ty, summe(ws.map(([, w]) => wAm(w, t) ?? 0)), summe(ws.map(([id]) => schuldVon(id))), ws.length]; }).filter(x => x[3]);
   if (D.e.zArten && typen.length) {
     const gr = Math.max(verm, schuld) || 1;
@@ -630,17 +709,19 @@ function renderStart() {
     /* Kredite ohne Zuordnung stehen in einer eigenen Zeile, sonst ginge die Summe nicht auf */
     const frei = summe(Object.values(D.kredite).filter(k => !k.obj || !D.werte[k.obj]).map(kHeute));
     if (frei) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kred}</span><span class="n">Weitere Kredite</span><span class="s">keinem Objekt zugeordnet</span><span class="v">−${eur0(frei)}</span></button>`;
+    const vb = Object.values(D.verb).filter(x => !x.bez);
+    if (vb.length) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kal}</span><span class="n">Offene Verbindlichkeiten</span><span class="s">${vb.length === 1 ? esc(vb[0].name) : vb.length + ' Einträge'}</span><span class="v">−${eur0(summe(vb.map(x => x.b)))}</span></button>`;
     h += `</div>`;
   }
   /* Cashflow und Schuldenfrei */
   const f = fluss(m), plaene = Object.values(D.kredite).map(kPlan);
   const offenK = Object.values(D.kredite).filter(k => kHeute(k) > 0);
   const frei = D.e.zFrei && offenK.length && plaene.every(Boolean) ? plaene.reduce((a, b) => (b.ende || '') > (a.ende || '') ? b : a) : null;
-  if (!D.e.zFluss) f.E = f.R = f.K = 0;
-  if (f.E || f.R || f.K || frei) {
+  if (!D.e.zFluss) f.E = f.R = f.K = f.V = 0;
+  if (f.E || f.R || f.K || f.V || frei) {
     h += `<div class="card">`;
-    if (f.E || f.R || f.K) h += `<button class="li ov" data-a="zu" data-v="fluss" style="--c:var(--c-fluss)"><span class="ic">${ICON.fluss}</span><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T, 'Einnahmen', f.K)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button>`;
-    if (frei && frei.ende) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.flagge}</span><span class="n">Schuldenfrei</span><span class="s">in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button>`;
+    if (f.E || f.R || f.K || f.V) h += `<button class="li ov" data-a="zu" data-v="fluss" style="--c:var(--c-fluss)"><span class="ic">${ICON.fluss}</span><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T, 'Einnahmen', f.K, f.V)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button>`;
+    if (frei && frei.ende) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.flagge}</span><span class="n">Schuldenfrei</span><span class="s">Kredite in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button>`;
     h += `</div>`;
   }
   v.innerHTML = h;
@@ -648,22 +729,23 @@ function renderStart() {
 
 function renderFluss() {
   const v = $('#v-fluss');
-  if (!Object.keys(D.posten).length && !Object.keys(D.buch).length && !Object.keys(D.kredite).length) {
+  if (!Object.keys(D.posten).length && !Object.keys(D.buch).length && !Object.keys(D.kredite).length && !Object.keys(D.verb).length) {
     v.innerHTML = leerSeite('fluss', 'Cashflow aus Mieten und Praxis', 'Trag deine Einnahmen einmal ein, sie zählen dann jeden Monat von selbst. Die Raten deiner Kredite kommen von allein dazu, aufgeteilt in Zinsen und Tilgung.', `<button class="primary" data-a="neu">Einnahme eintragen</button>`);
     return;
   }
   const m = mSel, f = fluss(m), vf = fluss(mPlus(m, -1)), jetzt = monat(), plan = m > jetzt;
   let h = `<div class="mnav"><button data-a="mon" data-d="-1" aria-label="Monat davor">${ICON.links}</button><b>${mVoll(m)}${plan ? '<em>geplant</em>' : ''}</b><button data-a="mon" data-d="1" aria-label="Monat danach">${ICON.rechts}</button></div>`;
-  const vgl = f.rest - vf.rest, hatV = vf.E || vf.R || vf.K, hk = hatKosten();
-  const nach = D.e.tilgAus ? (hk ? 'nach Kosten, Zinsen und Tilgung' : 'nach Zinsen und Tilgung') : (hk ? 'nach Kosten und Zinsen' : 'nach Zinsen') + ', Tilgung nicht abgezogen';
+  const vgl = f.rest - vf.rest, hatV = vf.E || vf.R || vf.K || vf.V, hk = hatKosten();
+  const ab = [hk ? 'Kosten' : '', 'Zinsen', D.e.tilgAus ? 'Tilgung' : '', f.V ? 'Fälligem' : ''].filter(Boolean);
+  const nach = 'nach ' + (ab.length > 1 ? ab.slice(0, -1).join(', ') + ' und ' : '') + ab[ab.length - 1] + (D.e.tilgAus ? '' : ', Tilgung nicht abgezogen');
   h += `<div class="hero"><span class="lbl">Cashflow im ${mName(m)}</span><span class="big ${f.rest < 0 ? 'neg' : ''}">${bigEur(f.rest)}</span><span class="sub">${nach}${hatV ? ` · <b class="${farbe(vgl)}">${signed(vgl)}</b> zum ${mName(mPlus(m, -1))}` : ''}</span></div>`;
   /* mit Kosten vier Zahlen in zwei Reihen, sonst wird es bei 320 px zu eng */
-  h += `<div class="figs${hk ? ' vier' : ''}"><div class="fig"><b>${eur0(f.E)}</b><span><i style="background:var(--c-verm)"></i>Einnahmen</span></div>${hk ? `<div class="fig"><b>${eur0(f.K)}</b><span><i style="background:var(--c-fluss)"></i>Kosten</span></div>` : ''}<div class="fig"><b>${eur0(f.Z)}</b><span><i style="background:var(--danger)"></i>Zinsen</span></div><div class="fig"><b>${eur0(f.T)}</b><span><i style="background:var(--at)"></i>Tilgung</span></div></div>`;
+  h += `<div class="figs${hk || f.V ? ' vier' : ''}"><div class="fig"><b>${eur0(f.E)}</b><span><i style="background:var(--c-verm)"></i>Einnahmen</span></div>${hk ? `<div class="fig"><b>${eur0(f.K)}</b><span><i style="background:var(--c-fluss)"></i>Kosten</span></div>` : ''}<div class="fig"><b>${eur0(f.Z)}</b><span><i style="background:var(--danger)"></i>Zinsen</span></div><div class="fig"><b>${eur0(f.T)}</b><span><i style="background:var(--at)"></i>Tilgung</span></div>${f.V ? `<div class="fig"><b>${eur0(f.V)}</b><span><i style="background:var(--c-kred)"></i>Verbindlichkeiten</span></div>` : ''}</div>`;
   /* je Objekt: Einnahmen − Kosten − Zinsen − Tilgung; Tilgung baut Eigenkapital auf, ist aber Geld, das abgeht */
-  const obj = jeObjekt(f), objRest = x => x.E - x.K - x.Z - (D.e.tilgAus ? x.T : 0);
+  const obj = jeObjekt(f), objRest = x => x.E - x.K - x.Z - (D.e.tilgAus ? x.T : 0) - x.V;
   if (D.e.jeObj && obj.some(([k]) => k)) {
     h += `<div class="sec">Je Objekt</div><div class="card">`;
-    h += obj.map(([k, x]) => `<div class="li ruhig"><span class="n">${k ? esc(D.werte[k].name) : 'Ohne Zuordnung'}</span><span class="s">${zt(x.E, x.Z, x.T, k && D.werte[k].typ === 'Immobilie' ? 'Miete' : 'Einnahmen', x.K)}</span><span class="v ${farbe(objRest(x))}">${signed(objRest(x))}</span></div>`).join('');
+    h += obj.map(([k, x]) => `<div class="li ruhig"><span class="n">${k ? esc(D.werte[k].name) : 'Ohne Zuordnung'}</span><span class="s">${zt(x.E, x.Z, x.T, k && D.werte[k].typ === 'Immobilie' ? 'Miete' : 'Einnahmen', x.K, x.V)}</span><span class="v ${farbe(objRest(x))}">${signed(objRest(x))}</span></div>`).join('');
     h += `</div>`;
   }
   /* Einnahmen */
@@ -683,7 +765,13 @@ function renderFluss() {
   /* Kreditraten */
   if (f.kred.length) {
     h += `<div class="sec">Kreditraten<span>${eur0(f.R)}</span></div><div class="card">`;
-    h += f.kred.map(x => li(`data-a="kredit" data-id="${esc(x.id)}"`, esc(x.name), `Zinsen ${eur0(x.zins)} · Tilgung ${eur0(x.tilg)}`, eur(x.rate))).join('');
+    h += f.kred.map(x => li(`data-a="kredit" data-id="${esc(x.id)}"`, esc(x.name), `${x.d ? 'am ' + datKurz(x.d) + ' · ' : ''}Zinsen ${eur0(x.zins)} · Tilgung ${eur0(x.tilg)}`, eur(x.rate))).join('');
+    h += `</div>`;
+  }
+  /* Verbindlichkeiten stehen im Monat ihrer Fälligkeit */
+  if (f.verb.length) {
+    h += `<div class="sec">Verbindlichkeiten<span>${eur0(f.V)}</span></div><div class="card">`;
+    h += f.verb.map(x => li(`data-a="verb" data-id="${esc(x.id)}"`, esc(x.name), x.bez ? 'bezahlt am ' + datKurz(x.bez) : faellig(x), eur(x.b))).join('');
     h += `</div>`;
   }
   /* Jahr: Cashflow je Monat, künftige Monate blass (geplant); darunter Summen fürs ganze Jahr */
@@ -700,7 +788,7 @@ function renderFluss() {
   });
   const S = k => summe(fs.map(x => x[k])), laeuft = j === jetzt.slice(0, 4);
   h += `<div class="sec">Jahr ${j}<span>${laeuft ? 'mit geplanten Monaten' : ''}</span></div><div class="card"><div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cashflow je Monat">${svg}</svg></div>`;
-  h += `<div class="li ruhig"><span class="n">Einnahmen</span><span class="v">${eur0(S('E'))}</span></div>${S('K') ? `<div class="li ruhig"><span class="n">Kosten</span><span class="v">${eur0(S('K'))}</span></div>` : ''}<div class="li ruhig"><span class="n">Zinsen</span><span class="v">${eur0(S('Z'))}</span></div><div class="li ruhig"><span class="n">Tilgung</span><span class="s">baut Eigenkapital auf</span><span class="v">${eur0(S('T'))}</span></div><div class="li ruhig"><span class="n">Cashflow</span><span class="v ${farbe(S('rest'))}">${signed(S('rest'))}</span></div></div>`;
+  h += `<div class="li ruhig"><span class="n">Einnahmen</span><span class="v">${eur0(S('E'))}</span></div>${S('K') ? `<div class="li ruhig"><span class="n">Kosten</span><span class="v">${eur0(S('K'))}</span></div>` : ''}<div class="li ruhig"><span class="n">Zinsen</span><span class="v">${eur0(S('Z'))}</span></div><div class="li ruhig"><span class="n">Tilgung</span><span class="s">baut Eigenkapital auf</span><span class="v">${eur0(S('T'))}</span></div>${S('V') ? `<div class="li ruhig"><span class="n">Verbindlichkeiten</span><span class="v">${eur0(S('V'))}</span></div>` : ''}<div class="li ruhig"><span class="n">Cashflow</span><span class="v ${farbe(S('rest'))}">${signed(S('rest'))}</span></div></div>`;
   v.innerHTML = h;
 }
 
@@ -726,7 +814,7 @@ function renderVerm() {
     }).join('');
     h += `</div>`;
     /* Rendite je Immobilie (nur mit Miete) */
-    const rs = ty === 'Immobilie' ? g.map(([id, w]) => [w, rendite(id)]).filter(x => x[1]) : [];
+    const rs = ty === 'Immobilie' && D.e.rend ? g.map(([id, w]) => [w, rendite(id)]).filter(x => x[1]) : [];
     if (rs.length) {
       h += `<div class="sec">Rendite<span>nächste 12 Monate</span></div><div class="card">`;
       h += rs.map(([w, r]) => `<div class="li ruhig"><span class="n">${esc(w.name)}</span><span class="s">Miete ${eur0(r.E)} im Jahr${r.K || r.Z ? ' · nach Kosten und Zinsen ' + eur0(r.ueber) : ''}</span><span class="v">${prozent1(r.E, r.wert)}</span>${r.ek > 0 ? `<span class="w ${farbe(r.ueber)}">${prozent1(r.ueber, r.ek)} aufs Eigenkapital</span>` : ''}</div>`).join('');
@@ -737,38 +825,52 @@ function renderVerm() {
 }
 
 function renderKred() {
-  const v = $('#v-kred'), ks = Object.entries(D.kredite);
-  if (!ks.length) { v.innerHTML = leerSeite('kred', 'Kredite im Blick', 'Restschuld, Rate und Zinssatz reichen. Bilanz. rechnet Zinsen und Tilgung je Monat, wann du schuldenfrei bist und was dich die Zinsen bis dahin kosten.', `<button class="primary" data-a="kredit">Kredit anlegen</button>`); return; }
-  const t = heute(), m = monat(), vm = mPlus(m, -1), ges = schuldAm(t), erst = ersterStand(['kredite']), f = fluss(m);
+  const v = $('#v-kred'), ks = Object.entries(D.kredite), vs = Object.entries(D.verb);
+  if (!ks.length && !vs.length) { v.innerHTML = leerSeite('kred', 'Kredite im Blick', 'Mit Restschuld, Rate und Zinssatz, oder nach Plan: Kreditsumme, Beginn, Laufzeit und Zinssatz, dann rechnet Bilanz. die Restschuld selbst. Dazu offene Verbindlichkeiten mit Betrag und Fälligkeit.', `<div class="stack"><button class="primary" data-a="kredit">Kredit anlegen</button><button class="ghost" data-a="verb">Verbindlichkeit eintragen</button></div>`); return; }
+  const t = heute(), m = monat(), vm = mPlus(m, -1), ges = kredAm(t), erst = ersterStand(['kredite']), f = fluss(m);
   /* weniger Schulden ist gut: grün, wenn die Zahl fällt */
-  let h = `<div class="hero"><span class="lbl">Restschuld heute</span><span class="big">${bigEur(ges)}</span>${erst && erst <= monatsEnde(vm) ? vglZeile(ges - schuldAm(monatsEnde(vm)), vm, true) : ''}</div>`;
+  let h = '';
+  if (ks.length) h += `<div class="hero"><span class="lbl">Restschuld heute</span><span class="big">${bigEur(ges)}</span>${erst && erst <= monatsEnde(vm) ? vglZeile(ges - kredAm(monatsEnde(vm)), vm, true) : ''}</div>`;
   if (f.R) h += `<div class="figs"><div class="fig"><b>${eur0(f.R)}</b><span>Raten im Monat</span></div><div class="fig"><b>${eur0(f.Z)}</b><span><i style="background:var(--danger)"></i>Zinsen</span></div><div class="fig"><b>${eur0(f.T)}</b><span><i style="background:var(--at)"></i>Tilgung</span></div></div>`;
-  h += abschlussZeile();
+  if (ks.some(([, k]) => !istPlan(k))) h += abschlussZeile();
   const ende = k => { const p = kPlan(k); return p ? p.n : 1e9; };
   ks.sort(D.e.ksort === 'name' ? (a, b) => a[1].name.localeCompare(b[1].name, 'de') : D.e.ksort === 'frei' ? (a, b) => ende(a[1]) - ende(b[1]) : (a, b) => kHeute(b[1]) - kHeute(a[1]));
   for (const [id, k] of ks) {
     const rest = kHeute(k), p = kPlan(k), q = kMonat(k, m), l = k.st[k.st.length - 1];
     const obj = k.obj && D.werte[k.obj] ? D.werte[k.obj].name : '';
     /* „geschätzt“: seit dem letzten Stand aus der Bank sind volle Monate vergangen, die Raten sind abgezogen */
-    const geschaetzt = l && monateZw(l.d, t) > 0;
+    const geschaetzt = l && monateZw(l.d, t) > 0, plan = istPlan(k), kommt = plan && k.ab > t;
     h += `<div class="card">`;
-    h += li(`data-a="kredit" data-id="${esc(id)}"`, esc(k.name), [obj ? esc(obj) : '', geschaetzt ? 'geschätzt' : l ? 'Stand ' + datKurz(l.d) : ''].filter(Boolean).join(' · '), eur0(rest),
+    h += li(`data-a="kredit" data-id="${esc(id)}"`, esc(k.name), [obj ? esc(obj) : '', kommt ? 'ab ' + datKurz(k.ab) : plan ? 'nach Plan' : geschaetzt ? 'geschätzt' : l ? 'Stand ' + datKurz(l.d) : ''].filter(Boolean).join(' · '), eur0(kommt ? k.summe : rest),
       k.summe ? `<span style="color:var(--muted);font-weight:500">${prozent(Math.max(0, k.summe - rest), k.summe)} % getilgt</span>` : '', k.summe ? `<div class="bar"><i style="width:${Math.min(100, Math.max(0, (k.summe - rest) * 100 / k.summe))}%"></i></div>` : '');
+    if (plan) {
+      /* nach Plan: die nächste Zahlung am Quartalsende, davor Zinssatz und Art der Tilgung */
+      const ts = kTermine(k), nae = ts.find(x => x.d > t), erste = ts.find(x => x.tilg > 0);
+      if (nae) h += `<div class="li ruhig"><span class="n">Nächste Zahlung</span><span class="s">am ${datKurz(nae.d)} · ${k.zins ? zinsTxt(k.zins) + ' im Jahr' : 'ohne Zinsen'}</span><span class="v">${eur(nae.zins + nae.tilg)}</span><span class="w" style="color:var(--muted);font-weight:500">${eur0(nae.zins)} Zinsen · ${eur0(nae.tilg)} Tilgung</span></div>`;
+      if (erste && erste.d > t) h += `<div class="li ruhig"><span class="n">Erste Tilgung</span><span class="s">bis dahin nur Zinsen</span><span class="v">${mVoll(monat(erste.d))}</span></div>`;
+    } else
     h += `<div class="li ruhig"><span class="n">Rate</span><span class="s">${k.zins ? zinsTxt(k.zins) + ' Zinsen im Jahr' : 'ohne Zinsen'}</span><span class="v">${eur(k.rate)}</span>${q ? `<span class="w" style="color:var(--muted);font-weight:500">${eur0(q.zins)} Zinsen · ${eur0(q.tilg)} Tilgung</span>` : ''}</div>`;
     /* Zinsbindung: ab zwei Jahren vorher orange; danach gilt ein neuer Zins, den trägt man im Kredit ein */
     const bn = bindIn(k);
-    if (bn != null && rest > 0) h += bn < 0 ? `<button class="li" data-a="kredit" data-id="${esc(id)}"><span class="n neg">Zinsbindung abgelaufen</span><span class="s">seit ${mVoll(k.bind)}: neuen Zinssatz und Rate eintragen</span><span class="v pfeil">${ICON.rechts}</span></button>`
+    if (bn != null && (rest > 0 || kommt)) h += bn < 0 ? `<button class="li" data-a="kredit" data-id="${esc(id)}"><span class="n neg">Zinsbindung abgelaufen</span><span class="s">seit ${mVoll(k.bind)}: neuen Zinssatz und Rate eintragen</span><span class="v pfeil">${ICON.rechts}</span></button>`
       : `<div class="li ruhig"><span class="n">Zinsbindung bis</span><span class="s">Restschuld dann etwa ${eur0(kAm(k, monatsEnde(k.bind), true) ?? 0)}</span><span class="v">${mVoll(k.bind)}</span><span class="w ${bn <= 24 ? 'warn' : ''}" style="${bn <= 24 ? '' : 'color:var(--muted);'}font-weight:${bn <= 24 ? 600 : 500}">${bn === 0 ? 'endet diesen Monat' : 'in ' + inM(bn)}</span></div>`;
-    if (rest > 0) h += p ? `<div class="li ruhig"><span class="n">Schuldenfrei</span><span class="s">noch ${eur0(p.z)} Zinsen bis dahin</span><span class="v">${mVoll(p.ende)}</span><span class="w" style="color:var(--muted);font-weight:500">in ${dauer(p.n)}</span></div>`
+    if (rest > 0 || kommt) h += p ? `<div class="li ruhig"><span class="n">Schuldenfrei</span><span class="s">noch ${eur0(p.z)} Zinsen bis dahin</span><span class="v">${mVoll(p.ende)}</span><span class="w" style="color:var(--muted);font-weight:500">in ${dauer(p.n)}</span></div>`
       : `<div class="li ruhig"><span class="n neg">Die Rate deckt die Zinsen nicht</span><span class="v"></span></div>`;
     else h += `<div class="li ruhig"><span class="n pos">Abbezahlt</span><span class="v"></span></div>`;
     h += `</div>`;
   }
+  /* Offene Verbindlichkeiten: Betrag und Fälligkeit, die nächste zuerst; bezahlte in einer Klappzeile */
+  const offn = vs.filter(([, x]) => !x.bez).sort((a, b) => a[1].d < b[1].d ? -1 : 1), bez = vs.filter(([, x]) => x.bez).sort((a, b) => a[1].bez < b[1].bez ? 1 : -1);
+  h += `<div class="sec">Offene Verbindlichkeiten${offn.length ? `<span>${eur0(summe(offn.map(([, x]) => x.b)))}</span>` : ''}</div><div class="card">`;
+  h += offn.map(([id, x]) => li(`data-a="verb" data-id="${esc(id)}"`, esc(x.name), faellig(x), eur(x.b))).join('');
+  h += `<button class="li" data-a="verb"><span class="n" style="color:var(--at)">Verbindlichkeit eintragen</span><span class="v"></span></button>`;
+  if (bez.length) h += fold('bez', 'Bezahlt', bez.length, bez.map(([id, x]) => li(`data-a="verb" data-id="${esc(id)}"`, esc(x.name), 'bezahlt am ' + datKurz(x.bez), eur(x.b))).join(''));
+  h += `</div>`;
   v.innerHTML = h;
 }
 
 const RENDER = { start: renderStart, fluss: renderFluss, verm: renderVerm, kred: renderKred };
-const KOPF = { start: ['Einstellungen', ICON.gear], fluss: ['Einnahme oder Kosten eintragen', ICON.plus], verm: ['Position anlegen', ICON.plus], kred: ['Kredit anlegen', ICON.plus] };
+const KOPF = { start: ['Einstellungen', ICON.gear], fluss: ['Einnahme oder Kosten eintragen', ICON.plus], verm: ['Position anlegen', ICON.plus], kred: ['Kredit oder Verbindlichkeit anlegen', ICON.plus] };
 function render() {
   for (const k of Object.keys(RENDER)) $('#v-' + k).hidden = k !== ansicht;
   RENDER[ansicht]();
@@ -930,38 +1032,101 @@ function speichereWert() {
   schliesse(); speichern();
 }
 
-/* Kredit */
+/* Kredit: mit Restschuld und Rate (art '') oder nach Plan (art 'plan': die App rechnet die Restschuld aus Summe, Beginn, Laufzeit und Zinssatz) */
+const K_ART = { '': 'Restschuld und Rate', plan: 'Nach Plan' }, K_TILG = { gleich: 'Gleiche Tilgung', rate: 'Gleiche Rate' };
+const K_FELDER = [['name', 'f-name'], ['v', 'f-v'], ['d', 'f-d'], ['rate', 'f-rate'], ['zins', 'f-zins'], ['summe', 'f-summe'], ['bind', 'f-bind'], ['ab', 'f-ab'], ['lauf', 'f-lauf'], ['frei', 'f-frei']];
 function blattKredit(id) {
   const k = id ? D.kredite[id] : null, l = k && k.st[k.st.length - 1];
-  B = { t: 'k', id, name: k ? k.name : '', v: l ? centFeld(l.v) : '', d: l ? l.d : heute(), rate: k ? centFeld(k.rate) : '', zins: k && k.zins ? String(k.zins).replace('.', ',') : '', summe: k && k.summe ? centFeld(k.summe) : '', bind: k && k.bind || '', obj: k ? k.obj : null };
+  B = { t: 'k', id, art: k && istPlan(k) ? 'plan' : '', name: k ? k.name : '', v: l ? centFeld(l.v) : '', d: l ? l.d : heute(), rate: k && k.rate ? centFeld(k.rate) : '', zins: k && k.zins ? String(k.zins).replace('.', ',') : '', summe: k && k.summe ? centFeld(k.summe) : '', bind: k && k.bind || '', obj: k ? k.obj : null,
+    ab: k && k.ab || '', lauf: k ? jahreFeld(k.lauf) : '', frei: k ? jahreFeld(k.frei) : '', tilg: k && k.tilg || 'gleich' };
   zeichneKredit(id ? null : '#f-name');
 }
-function leseKredit() { for (const [f, id] of [['name', 'f-name'], ['v', 'f-v'], ['d', 'f-d'], ['rate', 'f-rate'], ['zins', 'f-zins'], ['summe', 'f-summe'], ['bind', 'f-bind']]) { const v = wert(id); if (v !== undefined) B[f] = v; } }
+function leseKredit() { for (const [f, id] of K_FELDER) { const v = wert(id); if (v !== undefined) B[f] = v; } }
+/* Eingaben für einen Kredit nach Plan prüfen: fertiger Kredit oder ein Satz, was fehlt */
+function planAus() {
+  const sum = leseEur(B.summe), zins = leseZins(B.zins), lauf = leseJahre(B.lauf), frei = leseJahre(B.frei);
+  if (!sum || sum <= 0) return 'Bitte die Kreditsumme eintragen.';
+  if (!istTag(B.ab)) return 'Bitte das Datum eintragen, an dem der Kredit aufgenommen wurde.';
+  if (zins == null) return 'Der Zinssatz sieht falsch aus (z. B. 3,5).';
+  if (!lauf) return 'Bitte die Laufzeit in Jahren eintragen (z. B. 10).';
+  if (frei == null || frei >= lauf) return 'Die tilgungsfreie Zeit muss kürzer sein als die Laufzeit.';
+  return { art: 'plan', summe: sum, ab: B.ab, zins, lauf, frei, tilg: B.tilg === 'rate' ? 'rate' : 'gleich', rate: 0 };
+}
 function zeichneKredit(fokus) {
   const k = B.id && D.kredite[B.id];
-  let h = kopfB(k ? esc(k.name) : 'Neuer Kredit');
+  let h = kopfB(k ? esc(k.name) : 'Neu anlegen');
+  if (!k) h += `<div class="seg2"><button type="button" data-b="art" aria-pressed="true">Kredit</button><button type="button" data-b="art" data-v="verb" aria-pressed="false">Verbindlichkeit</button></div>`;
   h += `<label class="fld"><span>Name</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Darlehen Lindenstraße, Praxiskredit"></label>`;
-  h += `<div class="duo"><label class="fld"><span>Restschuld</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Stand vom</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
-  if (k && k.st.length && monateZw(k.st[k.st.length - 1].d, heute()) > 0) h += `<p class="note">Heute geschätzt: ${eur(kHeute(k))}. Trag den Stand aus dem Kontoauszug ein, wenn du ihn hast.</p>`;
-  h += `<div class="duo"><label class="fld"><span>Rate im Monat</span><input id="f-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.rate)}"></label><label class="fld"><span>Zinssatz im Jahr</span><input id="f-zins" type="text" inputmode="decimal" autocomplete="off" placeholder="0 %" value="${esc(B.zins)}"></label></div>`;
-  h += `<div class="duo"><label class="fld"><span>Betrag am Anfang</span><input id="f-summe" type="text" inputmode="decimal" autocomplete="off" placeholder="optional" value="${esc(B.summe)}"></label><label class="fld"><span>Zinsbindung bis</span><input id="f-bind" type="month" value="${esc(B.bind)}"></label></div>`;
-  h += `<p class="note">Beides optional: der Betrag für „getilgt in %“, die Zinsbindung für einen Hinweis zwei Jahre vor ihrem Ende. Läuft sie aus, trag den neuen Zinssatz, die Rate und die nächste Zinsbindung hier ein.</p>`;
+  h += `<div class="fld"><span>Berechnung</span>${chips('art', ['', 'plan'], B.art, x => K_ART[x])}</div>`;
+  if (B.art === 'plan') {
+    h += `<div class="duo"><label class="fld"><span>Kreditsumme</span><input id="f-summe" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.summe)}"></label><label class="fld"><span>Aufgenommen am</span><input id="f-ab" type="date" value="${esc(B.ab)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Zinssatz im Jahr</span><input id="f-zins" type="text" inputmode="decimal" autocomplete="off" placeholder="0 %" value="${esc(B.zins)}"></label><label class="fld"><span>Laufzeit in Jahren</span><input id="f-lauf" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 10" value="${esc(B.lauf)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Tilgungsfrei, Jahre</span><input id="f-frei" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 2" value="${esc(B.frei)}"></label><label class="fld"><span>Zinsbindung bis</span><input id="f-bind" type="month" value="${esc(B.bind)}"></label></div>`;
+    h += `<div class="fld"><span>Tilgung</span>${chips('tilg', ['gleich', 'rate'], B.tilg, x => K_TILG[x])}</div>`;
+    /* gleich zeigen, was daraus wird: zum Abgleich mit dem Plan der Bank */
+    const p = planAus();
+    if (typeof p === 'object') {
+      const ts = kTermine(p), erste = ts.find(x => x.tilg > 0), nae = ts.find(x => x.d > heute()), letzte = ts[ts.length - 1];
+      h += `<p class="note">Restschuld heute ${eur(kAm(p, heute()) ?? p.summe)}${nae ? ' · nächste Zahlung am ' + datKurz(nae.d) + ': ' + eur(nae.zins + nae.tilg) : ''}. Erste Tilgung am ${datKurz(erste.d)}, letzte Rate am ${datKurz(letzte.d)}.</p>`;
+    }
+    h += `<p class="note">Zinsen und Tilgung werden am Quartalsende fällig (Ende März, Juni, September, Dezember). Die Laufzeit zählt ab der Aufnahme und enthält die tilgungsfreie Zeit; in ihr fallen nur Zinsen an. ${B.tilg === 'rate' ? 'Gleiche Rate: Zinsen und Tilgung zusammen bleiben gleich (Annuität).' : 'Gleiche Tilgung: jedes Quartal derselbe Betrag, die Zinsen sinken.'}</p>`;
+  } else {
+    h += `<div class="duo"><label class="fld"><span>Restschuld</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Stand vom</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
+    if (k && !istPlan(k) && k.st.length && monateZw(k.st[k.st.length - 1].d, heute()) > 0) h += `<p class="note">Heute geschätzt: ${eur(kHeute(k))}. Trag den Stand aus dem Kontoauszug ein, wenn du ihn hast.</p>`;
+    h += `<div class="duo"><label class="fld"><span>Rate im Monat</span><input id="f-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.rate)}"></label><label class="fld"><span>Zinssatz im Jahr</span><input id="f-zins" type="text" inputmode="decimal" autocomplete="off" placeholder="0 %" value="${esc(B.zins)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Betrag am Anfang</span><input id="f-summe" type="text" inputmode="decimal" autocomplete="off" placeholder="optional" value="${esc(B.summe)}"></label><label class="fld"><span>Zinsbindung bis</span><input id="f-bind" type="month" value="${esc(B.bind)}"></label></div>`;
+    h += `<p class="note">Beides optional: der Betrag für „getilgt in %“, die Zinsbindung für einen Hinweis zwei Jahre vor ihrem Ende. Läuft sie aus, trag den neuen Zinssatz, die Rate und die nächste Zinsbindung hier ein.</p>`;
+  }
   h += objChips(B.obj);
   h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${k ? `<button class="ghost danger" type="button" data-b="loeschen">Kredit löschen</button>` : ''}</div>`;
   oeffne(h, fokus);
 }
 function speichereKredit() {
   leseKredit();
-  const name = String(B.name || '').trim(), v = leseEur(B.v), rate = leseEur(B.rate) ?? 0, zins = leseZins(B.zins), sum = leseEur(B.summe), d = istTag(B.d) ? B.d : heute();
+  const name = String(B.name || '').trim();
   if (!name) return fehler('Bitte einen Namen eintragen.');
-  if (v == null || v < 0) return fehler('Bitte die Restschuld eintragen.');
-  if (zins == null) return fehler('Der Zinssatz sieht falsch aus (z. B. 3,5).');
-  if (rate < 0) return fehler('Die Rate kann nicht negativ sein.');
   const k = B.id ? D.kredite[B.id] : { st: [] };
-  const l = k.st[k.st.length - 1];
-  if (!l || l.v !== v || l.d !== d) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
-  Object.assign(k, { name, rate, zins, summe: sum && sum > 0 ? sum : null, bind: istMon(B.bind) ? B.bind : null, obj: B.obj && D.werte[B.obj] ? B.obj : null });
+  const gemeinsam = { name, bind: istMon(B.bind) ? B.bind : null, obj: B.obj && D.werte[B.obj] ? B.obj : null };
+  if (B.art === 'plan') {
+    const p = planAus();
+    if (typeof p === 'string') return fehler(p);
+    Object.assign(k, p, gemeinsam);
+  } else {
+    const v = leseEur(B.v), rate = leseEur(B.rate) ?? 0, zins = leseZins(B.zins), sum = leseEur(B.summe), d = istTag(B.d) ? B.d : heute();
+    if (v == null || v < 0) return fehler('Bitte die Restschuld eintragen.');
+    if (zins == null) return fehler('Der Zinssatz sieht falsch aus (z. B. 3,5).');
+    if (rate < 0) return fehler('Die Rate kann nicht negativ sein.');
+    const l = k.st[k.st.length - 1];
+    if (!l || l.v !== v || l.d !== d) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+    Object.assign(k, { art: null, rate, zins, summe: sum && sum > 0 ? sum : null }, gemeinsam);
+  }
   D.kredite[B.id || uid()] = k;
+  schliesse(); speichern();
+}
+
+/* Offene Verbindlichkeit: Name, Betrag, Fälligkeit. Zählt als Schuld, bis sie bezahlt ist, und steht im Cashflow im Monat der Fälligkeit */
+function blattVerb(id) {
+  const x = id ? D.verb[id] : null;
+  B = { t: 'v', id, name: x ? x.name : '', b: x ? centFeld(x.b) : '', d: x ? x.d : '' };
+  zeichneVerb(id ? null : '#f-name');
+}
+function zeichneVerb(fokus) {
+  const x = B.id && D.verb[B.id];
+  let h = kopfB(x ? esc(x.name) : 'Neu anlegen');
+  if (!x) h += `<div class="seg2"><button type="button" data-b="art" data-v="kred" aria-pressed="false">Kredit</button><button type="button" data-b="art" aria-pressed="true">Verbindlichkeit</button></div>`;
+  h += `<label class="fld"><span>Name</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Steuernachzahlung, Handwerker"></label>`;
+  h += `<div class="duo"><label class="fld"><span>Betrag</span><input id="f-b" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.b)}"></label><label class="fld"><span>Fällig am</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
+  h += `<p class="note">${x && x.bez ? 'Bezahlt am ' + datKurz(x.bez) + '. Sie zählt nicht mehr zu den Schulden, steht aber weiter im Cashflow im Monat der Fälligkeit.' : 'Zählt zu den Schulden, bis du sie als bezahlt markierst, und steht im Cashflow im Monat der Fälligkeit.'}</p>`;
+  h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${x ? `<button class="ghost" type="button" data-b="bezahlt">${x.bez ? 'Wieder offen' : 'Bezahlt'}</button><button class="ghost danger" type="button" data-b="loeschen">Löschen</button>` : ''}</div>`;
+  oeffne(h, fokus);
+}
+function speichereVerb() {
+  for (const [f, id] of [['name', 'f-name'], ['b', 'f-b'], ['d', 'f-d']]) { const v = wert(id); if (v !== undefined) B[f] = v; }
+  const name = String(B.name || '').trim(), b = leseEur(B.b);
+  if (!name) return fehler('Bitte einen Namen eintragen.');
+  if (!b || b <= 0) return fehler('Bitte einen Betrag eintragen.');
+  if (!istTag(B.d)) return fehler('Bitte die Fälligkeit eintragen.');
+  D.verb[B.id || uid()] = { name, b, d: B.d, bez: B.id ? D.verb[B.id].bez : null };
   schliesse(); speichern();
 }
 
@@ -976,11 +1141,11 @@ const AB_FOLGE = ['Konto', 'Depot', '_kred', 'Sonstiges', 'Immobilie', 'Praxis']
 function leseAbschluss() { dlg.querySelectorAll('.ab input').forEach(i => { B.v[i.dataset.id] = i.value; }); }
 function zeichneAbschluss(fokus) {
   let h = kopfB('Monatsabschluss');
-  if (!hatDaten() || (!Object.keys(D.werte).length && !Object.keys(D.kredite).length)) { oeffne(h + `<p class="note">Noch keine Positionen oder Kredite. Leg sie zuerst an.</p><div style="height:14px"></div>`); return; }
+  if (!Object.keys(D.werte).length && !Object.values(D.kredite).some(k => !istPlan(k))) { oeffne(h + `<p class="note">Noch keine Positionen oder Kredite. Leg sie zuerst an.</p><div style="height:14px"></div>`); return; }
   h += `<div class="fld"><span>Stand vom</span><div class="chips">${[[B.ende, 'Ende ' + mName(B.ende)], [heute(), 'Heute']].map(([d, n]) => `<button type="button" class="chip" data-b="adat" data-v="${d}" aria-pressed="${B.d === d}">${n}</button>`).join('')}</div></div>`;
   h += `<p class="note">Trag ein, was auf den Auszügen steht. Leere Felder bleiben, wie sie sind; grau steht der Stand von heute.</p>`;
   for (const ty of AB_FOLGE) {
-    const g = ty === '_kred' ? Object.entries(D.kredite).filter(([, k]) => kHeute(k) > 0 || k.st.length && k.st[k.st.length - 1].v > 0) : Object.entries(D.werte).filter(([, w]) => w.typ === ty);
+    const g = ty === '_kred' ? Object.entries(D.kredite).filter(([, k]) => !istPlan(k) && (kHeute(k) > 0 || k.st.length && k.st[k.st.length - 1].v > 0)) : Object.entries(D.werte).filter(([, w]) => w.typ === ty);
     if (!g.length) continue;
     h += `<p class="gruppe">${ty === '_kred' ? 'Kredite' : TYP_NAME[ty]}</p><div class="card">`;
     h += g.map(([id, x]) => {
@@ -1019,7 +1184,7 @@ function speichereAbschluss() {
 const E_NAME = {
   theme: { system: 'Automatisch', hell: 'Hell', dunkel: 'Dunkel' }, akz: { blau: 'Blau', gruen: 'Grün', indigo: 'Indigo', orange: 'Orange', graphit: 'Graphit' },
   start: { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite' }, spanne: { 6: '6 Monate', 12: '1 Jahr', 24: '2 Jahre', 0: 'Alles' },
-  ksort: { rest: 'Restschuld', name: 'Name', frei: 'Zuerst abbezahlt' }, erinn: { sofort: 'Nach jeder Änderung', tag: 'Täglich', woche: 'Wöchentlich', aus: 'Aus' }
+  zMon: { 3: '3 Monate', 6: '6 Monate', 12: '1 Jahr' }, ksort: { rest: 'Restschuld', name: 'Name', frei: 'Zuerst abbezahlt' }, erinn: { sofort: 'Nach jeder Änderung', tag: 'Täglich', woche: 'Wöchentlich', aus: 'Aus' }
 };
 const SEITEN = [
   ['sich', 'Sicherung', 'var(--c-verm)', ICON.schild],
@@ -1027,6 +1192,7 @@ const SEITEN = [
   ['ber', 'Bereiche', 'var(--c-fluss)', ICON.leiste],
   ['start', 'Übersicht', 'var(--c-start)', ICON.start],
   ['fluss', 'Cashflow', 'var(--c-fluss)', ICON.fluss],
+  ['verm', 'Vermögen', 'var(--c-verm)', ICON.verm],
   ['kred', 'Kredite', 'var(--c-kred)', ICON.kred]
 ];
 const schalter = (k, n, s = '') => `<button type="button" class="li" data-b="schalt" data-k="${k}"><span class="n">${n}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="v"><i class="sw ${D.e[k] ? 'an' : ''}"></i></span></button>`;
@@ -1038,7 +1204,8 @@ function eWert(k) {
   if (k === 'sich') return !hatDaten() ? '' : unsicher() ? 'nicht gesichert' : 'gesichert';
   if (k === 'darst') return E_NAME.theme[e.theme];
   if (k === 'ber') return 4 - e.aus.length + ' von 4';
-  if (k === 'start') return [e.zVerlauf, e.zArten, e.zFluss, e.zFrei, e.zHinw].filter(Boolean).length + ' von 5';
+  if (k === 'start') return [e.zVerlauf, e.zZahl, e.zArten, e.zFluss, e.zFrei, e.zHinw].filter(Boolean).length + ' von 6';
+  if (k === 'verm') return e.rend ? 'mit Rendite' : 'ohne Rendite';
   if (k === 'fluss') return e.tilgAus ? 'mit Tilgung' : 'ohne Tilgung';
   if (k === 'kred') return E_NAME.ksort[e.ksort];
 }
@@ -1064,7 +1231,8 @@ function blattEinst(seite = '') {
     }
     if (seite === 'darst') h += `<div class="card">${auswahl('theme', 'Erscheinungsbild', E_WAHL.theme)}${auswahl('akz', 'Akzentfarbe', E_WAHL.akz)}</div><div class="card">${schalter('licht', 'Licht hinter der Seite', 'farbiger Schein oben, je Bereich')}${schalter('cent', 'Cent anzeigen', 'in Listen; große Zahlen immer ohne')}${schalter('verbergen', 'Beträge verbergen', 'zeigt ••• statt Zahlen, z. B. wenn jemand mitschaut')}</div>`;
     if (seite === 'ber') h += `<div class="card">${['fluss', 'verm', 'kred'].map(v => `<button type="button" class="li" data-b="bereich" data-v="${v}"><span class="n">${E_NAME.start[v]}</span><span class="v"><i class="sw ${e.aus.includes(v) ? '' : 'an'}"></i></span></button>`).join('')}</div><p class="note">Ausgeschaltete Bereiche verschwinden aus der Leiste; ihre Daten bleiben und zählen weiter.</p><div class="card">${auswahl('start', 'Beim Öffnen', E_WAHL.start.filter(v => !e.aus.includes(v)))}</div>`;
-    if (seite === 'start') h += `<div class="card">${schalter('zVerlauf', 'Verlauf des Nettovermögens')}${schalter('zArten', 'Vermögen nach Art', 'mit Krediten und Eigenkapital')}${schalter('zFluss', 'Cashflow des Monats')}${schalter('zFrei', 'Schuldenfrei')}${schalter('zHinw', 'Hinweise', 'Monatsabschluss und Ende der Zinsbindung')}</div><div class="card">${auswahl('spanne', 'Zeitraum des Verlaufs', E_WAHL.spanne)}</div>`;
+    if (seite === 'start') h += `<div class="card">${schalter('zVerlauf', 'Verlauf des Nettovermögens')}${schalter('zZahl', 'Zahlungen', 'was in diesem und den nächsten Monaten abgeht')}${schalter('zArten', 'Vermögen nach Art', 'mit Krediten und Eigenkapital')}${schalter('zFluss', 'Cashflow des Monats')}${schalter('zFrei', 'Schuldenfrei')}${schalter('zHinw', 'Hinweise', 'Monatsabschluss, Zinsbindung, Überfälliges')}</div><div class="card">${auswahl('spanne', 'Zeitraum des Verlaufs', E_WAHL.spanne)}${auswahl('zMon', 'Zahlungen zeigen für', E_WAHL.zMon)}</div>`;
+    if (seite === 'verm') h += `<div class="card">${schalter('rend', 'Rendite je Immobilie', 'Mietrendite und Rendite aufs Eigenkapital')}</div>`;
     if (seite === 'fluss') h += `<div class="card">${schalter('tilgAus', 'Tilgung abziehen', e.tilgAus ? 'Cashflow = Einnahmen − Kosten − Zinsen − Tilgung' : 'Cashflow = Einnahmen − Kosten − Zinsen; Tilgung zählt als Vermögensaufbau')}${schalter('jeObj', 'Je Objekt', 'Miete, Kosten, Zinsen und Tilgung je Immobilie und Praxis')}${schalter('jahr', 'Jahresübersicht', 'Balken je Monat und Summen fürs Jahr')}</div>`;
     if (seite === 'kred') h += `<div class="card">${schalter('schaetzen', 'Restschuld schätzen', e.schaetzen ? 'zieht seit dem letzten Stand je Monat die Tilgung ab' : 'zeigt den zuletzt eingetragenen Stand der Bank')}${auswahl('ksort', 'Sortieren nach', E_WAHL.ksort)}</div>`;
     h += seite === 'sich' ? '' : '<div style="height:14px"></div>';
@@ -1103,7 +1271,15 @@ dlg.addEventListener('click', e => {
     if (a === 'adat') { leseAbschluss(); B.d = t.dataset.v; return zeichneAbschluss(); }
     if (a === 'speichern') return speichereAbschluss();
   }
+  if (B.t === 'v') {
+    if (a === 'art') return blattKredit();
+    if (a === 'speichern') return speichereVerb();
+    if (a === 'bezahlt') { const vorher = JSON.stringify(D), x = D.verb[B.id]; x.bez = x.bez ? null : heute(); schliesse(); speichern(); return zeigeToast(x.bez ? 'Als bezahlt markiert' : 'Wieder offen', vorher); }
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.verb[B.id]; schliesse(); speichern(); return zeigeToast('Verbindlichkeit gelöscht', vorher); }
+  }
   if (B.t === 'k') {
+    if (a === 'art') { if (t.dataset.v === 'verb') return blattVerb(); return; }
+    if (a === 'wahl') { leseKredit(); B[t.dataset.f] = t.dataset.v; return zeichneKredit(); }
     if (a === 'obj') { leseKredit(); B.obj = B.obj === t.dataset.v ? null : t.dataset.v; return zeichneKredit(); }
     if (a === 'speichern') return speichereKredit();
     if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.kredite[B.id]; schliesse(); speichern(); return zeigeToast('Kredit gelöscht', vorher); }
@@ -1111,7 +1287,7 @@ dlg.addEventListener('click', e => {
   if (B.t === 'e') {
     if (a === 'seite') { offen = {}; return blattEinst(t.dataset.v); }
     if (a === 'schalt') return setzeE(t.dataset.k, D.e[t.dataset.k] ? 0 : 1);
-    if (a === 'setz') { const k = t.dataset.k; return setzeE(k, k === 'spanne' ? +t.dataset.v : t.dataset.v); }
+    if (a === 'setz') { const k = t.dataset.k; return setzeE(k, k === 'spanne' || k === 'zMon' ? +t.dataset.v : t.dataset.v); }
     if (a === 'bereich') { const v = t.dataset.v, aus = D.e.aus.includes(v) ? D.e.aus.filter(x => x !== v) : D.e.aus.concat(v); D.e.aus = aus; D.e = normE(D.e); if (aus.includes(ansicht)) zeige('start'); speichern(false); return blattEinst('ber'); }
     if (a === 'sichern') return sichern();
     if (a === 'einlesen') return $('#datei').click();
@@ -1160,7 +1336,7 @@ $('#datei').addEventListener('change', async e => {
     const j = JSON.parse(await f.text());
     if (!j || j.app !== 'bilanz' || !j.daten) throw new Error();
     const neu = norm(j.daten), vorher = JSON.stringify(D);
-    for (const g of ['posten', 'buch', 'werte', 'kredite']) Object.assign(D[g], neu[g]);
+    for (const g of GRUPPEN) Object.assign(D[g], neu[g]);
     if (neu.seit < D.seit) D.seit = neu.seit;
     /* Einstellungen aus der Sicherung nur, wenn hier noch nichts eingetragen war (neues Gerät) */
     if (!JSON.parse(vorher).werte || !Object.keys(JSON.parse(vorher).werte).length) D.e = neu.e;
@@ -1198,6 +1374,8 @@ document.addEventListener('click', e => {
   if (a === 'buch') return blattBuchung(id, 'b');
   if (a === 'wert') return blattWert(id);
   if (a === 'kredit') return blattKredit(id);
+  if (a === 'verb') return blattVerb(id);
+  if (a === 'zmon') { mSel = t.dataset.m; return zeige('fluss'); }
   if (a === 'sichern') return sichern();
   if (a === 'mon') { mSel = mPlus(mSel, +t.dataset.d); offen = {}; return render(); }
   if (a === 'monat') { mSel = t.dataset.m; offen = {}; return render(); }
@@ -1225,7 +1403,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     los();
   });
 }
-window.Bilanz = { fluss, kPlan, kAm, nettoAm, rendite, abschlussFehlt, daten: () => D };   // für die Tests
+window.Bilanz = { fluss, kPlan, kAm, kTermine, nettoAm, rendite, abschlussFehlt, zahlungen, daten: () => D };   // für die Tests
 })();
 </script>
 </body>

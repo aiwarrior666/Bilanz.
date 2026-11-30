@@ -356,6 +356,31 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef((await text('#v-start .figs')).startsWith('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel auf der Übersicht, vor Vermögen und Schulden');
   gleich(await page.$$eval('#v-start .figs .fig', x => { const r = x.map(n => n.getBoundingClientRect()); return [x.length, r[1].top === r[2].top, r[0].width > r[1].width * 1.9]; }), [3, true, true], 'Vermögen und Schulden nebeneinander unter der breiten Kachel');
   gleich(await page.$$eval('#v-start .li.ov .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
+  // Version 8: Bargeld und Konten stehen einzeln unter ihrer Art, die größte Position zuerst; die Karte steht vor den Zahlungen
+  const unter = () => page.$$eval('#v-start .li.unter', x => x.map(n => n.textContent));
+  gleich(await unter(), ['Kasse2.000 €', 'Girokonto21.000 €', 'Tagesgeld5.100 €'], 'Übersicht: Bargeld und Konten einzeln, ohne Tippen');
+  const sx = await text('#v-start');
+  pruef(sx.indexOf('Girokonto21.000 €') > 0 && sx.indexOf('Girokonto21.000 €') < sx.indexOf('Zahlungenbis'), 'Konten stehen vor den Zahlungen');
+  await page.click('#v-start .li.unter:has-text("Tagesgeld")');
+  gleich(await page.inputValue('#f-name'), 'Tagesgeld', 'Tipp auf die Position öffnet sie');
+  await page.click('#dlg [data-b="zu"]');
+  // die anderen Arten klappen bei Bedarf auf; das bleibt nach dem Neuladen
+  await page.click('#v-start [data-a="klapp"][data-k="Depot"]'); await page.click('#v-start [data-a="klapp"][data-k="Konto"]');
+  gleich(await unter(), ['Kasse2.000 €', 'ETF-Depot105.000 €'], 'Arten auf- und zuklappen');
+  await page.reload();
+  gleich([await unter(), await ev(() => Bilanz.daten().e.auf)], [['Kasse2.000 €', 'ETF-Depot105.000 €'], ['Bargeld', 'Depot']], 'aufgeklappt bleibt gemerkt');
+  await page.click('#v-start [data-a="klapp"][data-k="Depot"]'); await page.click('#v-start [data-a="klapp"][data-k="Konto"]');
+  // Zahlungen einklappen: nur die Überschrift bleibt; gemerkt
+  gleich(await page.$$eval('#v-start [data-a="zmon"]', x => x.length), 3, 'Zahlungen offen (Zeitraum steht hier auf 3 Monaten)');
+  await page.click('#v-start [data-a="klapp"][data-k="zahl"]');
+  await page.reload();
+  gleich([await page.$$eval('#v-start [data-a="zmon"]', x => x.length), (await text('#v-start')).includes('Zahlungenbis Januar 2027')], [0, true], 'Zahlungen eingeklappt, bleibt gemerkt');
+  await page.click('#v-start [data-a="klapp"][data-k="zahl"]');
+  gleich(await page.$$eval('#v-start [data-a="zmon"]', x => x.length), 3, 'Zahlungen wieder offen');
+  pruef(!(await ev(() => document.body.innerHTML)).includes('stapel'), 'keine farbigen Balken mehr');
+  // heißt die einzige Position wie ihre Art, gibt es nichts aufzuklappen
+  await page.click('#v-start .li.unter:has-text("Kasse")'); await page.fill('#f-name', 'Bargeld'); await speichern();
+  gleich([(await unter())[0], await page.$$eval('#v-start [data-k="Bargeld"]', x => x.length)], ['Girokonto21.000 €', 0], 'gleicher Name nicht doppelt');
   await seite('start'); await page.click('#dlg [data-k="zLiq"]'); await zu();
   pruef(!(await text('#v-start')).includes('Sofort verfügbar'), 'Kachel abschaltbar');
   await seite('start'); await page.click('#dlg [data-k="zLiq"]'); await zu();

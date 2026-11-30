@@ -117,11 +117,6 @@ dialog:focus,dialog:focus-visible{outline:none}
 .li.ruhig{pointer-events:none}
 .bar{height:3px;border-radius:2px;background:var(--fill);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:2px;background:var(--at)}
-.stapel{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
-.stapel i{display:block;height:100%;border-radius:2px}
-.legende{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
-.legende span{display:inline-flex;align-items:center;gap:5px}
-.legende i{width:7px;height:7px;border-radius:50%}
 .pad{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 
 /* Klappzeile (wie Track.): Verläufe eingeklappt mit Anzahl */
@@ -166,6 +161,17 @@ dialog:focus,dialog:focus-visible{outline:none}
 .ov .n,.ov .s{grid-column:2}
 .ov .v{grid-column:3}
 .ov.li+.ov.li::before{left:55px}
+/* einzelne Position unter ihrer Art, eingerückt bis unter den Namen */
+.li.unter{min-height:40px;padding:8px 14px 8px 55px}
+.li.unter::before{left:55px!important}
+.li.unter .n{font-weight:400}
+.li.unter .v{font-weight:500}
+/* aufklappbar: kleiner Pfeil hinter dem Betrag bzw. in der Überschrift, dreht sich beim Öffnen */
+.kl{display:inline-flex;margin-left:6px;vertical-align:-1px;color:var(--mid)}
+.kl svg{width:11px;height:11px;transition:transform .2s ease}
+[aria-expanded="true"] .kl svg{transform:rotate(180deg)}
+.sec.klapp{position:relative;border:0;background:none;color:inherit;font-family:inherit;padding:0;text-align:left;width:calc(100% - 4px)}
+.sec.klapp::after{content:"";position:absolute;inset:-12px -6px -10px}
 
 .hinweis{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;font-size:13.5px}
 .hinweis button{border:0;background:none;color:var(--at);font-weight:600;padding:6px 0;white-space:nowrap}
@@ -289,7 +295,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 7;
+const VERSION = 8;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -387,13 +393,14 @@ const RH_K = { 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'j
    verb: offene Verbindlichkeit { name, b, d Fälligkeit, bez? Tag, an dem sie bezahlt wurde } */
 const GRUPPEN = ['posten', 'buch', 'werte', 'kredite', 'verb'];
 /* Einstellungen mit Vorgaben; normE lässt nur gültige Werte durch */
-const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zVerlauf: 1, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, zLiq: 1, zZahl: 1, zMon: 6, rend: 0, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
+const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zVerlauf: 1, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, zLiq: 1, auf: ['Bargeld', 'Konto'], zahlZu: 0, zZahl: 1, zMon: 6, rend: 0, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
 const E_WAHL = { theme: ['system', 'hell', 'dunkel'], akz: ['blau', 'gruen', 'indigo', 'orange', 'graphit'], start: ['start', 'fluss', 'verm', 'kred'], spanne: [6, 12, 24, 0], zMon: [3, 6, 12], ksort: ['rest', 'name', 'frei'], erinn: ['sofort', 'tag', 'woche', 'aus'] };
 function normE(e) {
-  const z = { ...E_STD, aus: [] };
+  const z = { ...E_STD, aus: [], auf: E_STD.auf.slice() };
   if (!e || typeof e !== 'object') return z;
   for (const k of Object.keys(E_STD)) {
     if (k === 'aus') z.aus = Array.isArray(e.aus) ? e.aus.filter(v => ['fluss', 'verm', 'kred'].includes(v)) : [];
+    else if (k === 'auf') { if (Array.isArray(e.auf)) z.auf = TYPEN.filter(v => e.auf.includes(v)); }
     else if (E_WAHL[k]) { if (E_WAHL[k].includes(e[k])) z[k] = e[k]; }
     else if (e[k] === 0 || e[k] === 1) z[k] = e[k];
   }
@@ -705,24 +712,27 @@ function renderStart() {
   /* Gegenüberstellung: Vermögen nach Art gegen die Kredite */
   const lk = D.e.zLiq ? liqKachel() : '';
   h += `<div class="figs${lk ? ' zwei' : ''}">${lk}<button class="fig go" data-a="zu" data-v="verm"><b>${eur0(verm)}</b><span><i style="background:var(--c-verm)"></i>Vermögen</span></button><button class="fig go" data-a="zu" data-v="kred"><b>${eur0(schuld)}</b><span><i style="background:var(--c-kred)"></i>${verbAm(t) ? 'Schulden' : 'Kredite'}</span></button></div>`;
-  /* Zahlungen, die abgehen: dieser und die kommenden Monate; ein Tipp zeigt den Monat im Cashflow */
-  const zs = D.e.zZahl ? zahlungen() : [];
-  if (zs.length) {
-    h += `<div class="sec">Zahlungen<span>bis ${mJahr(mPlus(m, D.e.zMon - 1))}</span></div><div class="card">`;
-    h += zs.map(z => `<button class="li" ${z.m ? `data-a="zmon" data-m="${z.m}"` : 'data-a="zu" data-v="kred"'}><span class="n${z.m ? '' : ' neg'}">${z.m ? mJahr(z.m) : 'Überfällig'}</span><span class="s">${z.p.slice(0, 3).map(x => esc(x.name) + ' ' + eur0(x.b)).join(' · ')}${z.p.length > 3 ? ' · und ' + (z.p.length - 3) + ' mehr' : ''}</span><span class="v">${eur0(z.S)}</span></button>`).join('');
-    h += `</div>`;
-  }
-  const typen = TYPEN.map(ty => { const ws = Object.entries(D.werte).filter(([, w]) => w.typ === ty); return [ty, summe(ws.map(([, w]) => wAm(w, t) ?? 0)), summe(ws.map(([id]) => schuldVon(id))), ws.length]; }).filter(x => x[3]);
+  /* Vermögen nach Art, das Flüssigste oben. Ein Tipp auf die Art klappt ihre Positionen auf oder zu (was liegt wo); gemerkt in D.e.auf, Vorgabe: Bargeld und Konten offen.
+     Ein Tipp auf eine Position öffnet sie. */
+  const typen = TYPEN.map(ty => { const ws = Object.entries(D.werte).filter(([, w]) => w.typ === ty).sort((a, b) => (wAm(b[1], t) ?? 0) - (wAm(a[1], t) ?? 0)); return [ty, summe(ws.map(([, w]) => wAm(w, t) ?? 0)), summe(ws.map(([id]) => schuldVon(id))), ws.length, ws]; }).filter(x => x[3]);
+  /* eine einzige Position, die heißt wie ihre Art, steht nicht noch einmal darunter */
+  const klappbar = (ty, ws) => !(ws.length === 1 && [TYP_NAME[ty], TYP_CHIP[ty]].includes(ws[0][1].name.trim()));
+  const einzeln = (ty, ws) => !klappbar(ty, ws) || !D.e.auf.includes(ty) ? '' : ws.map(([id, w]) => `<button class="li unter" data-a="wert" data-id="${esc(id)}"><span class="n">${esc(w.name)}</span><span class="v">${eur0(wAm(w, t) ?? 0)}</span></button>`).join('');
   if (D.e.zArten && typen.length) {
-    const gr = Math.max(verm, schuld) || 1;
-    h += `<div class="card"><div class="pad"><div class="stapel">${typen.filter(x => x[1] > 0).map(x => `<i style="width:${x[1] * 100 / gr}%;background:${TYP_FARBE[x[0]]}"></i>`).join('')}</div>${schuld ? `<div class="stapel"><i style="width:${schuld * 100 / gr}%;background:var(--c-kred);opacity:.75"></i></div>` : ''}</div>`;
-    h += typen.map(([ty, wert, sch]) => `<button class="li ov" data-a="zu" data-v="verm" style="--c:${TYP_FARBE[ty]}"><span class="ic">${ICON.verm}</span><span class="n">${TYP_NAME[ty]}</span><span class="s">${sch ? 'Kredite ' + eur0(sch) + ' · Eigenkapital ' + eur0(wert - sch) : prozent(wert, verm) + ' % des Vermögens'}</span><span class="v">${eur0(wert)}</span></button>`).join('');
+    h += `<div class="card">`;
+    h += typen.map(([ty, wert, sch, , ws]) => `<button class="li ov" ${klappbar(ty, ws) ? `data-a="klapp" data-k="${ty}" aria-expanded="${D.e.auf.includes(ty)}"` : 'data-a="zu" data-v="verm"'} style="--c:${TYP_FARBE[ty]}"><span class="ic">${ICON.verm}</span><span class="n">${TYP_NAME[ty]}</span><span class="s">${sch ? 'Kredite ' + eur0(sch) + ' · Eigenkapital ' + eur0(wert - sch) : prozent(wert, verm) + ' % des Vermögens'}</span><span class="v">${eur0(wert)}${klappbar(ty, ws) ? `<i class="kl">${ICON.runter}</i>` : ''}</span></button>${einzeln(ty, ws)}`).join('');
     /* Kredite ohne Zuordnung stehen in einer eigenen Zeile, sonst ginge die Summe nicht auf */
     const frei = summe(Object.values(D.kredite).filter(k => !k.obj || !D.werte[k.obj]).map(kHeute));
     if (frei) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kred}</span><span class="n">Weitere Kredite</span><span class="s">keinem Objekt zugeordnet</span><span class="v">−${eur0(frei)}</span></button>`;
     const vb = Object.values(D.verb).filter(x => !x.bez);
     if (vb.length) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kal}</span><span class="n">Offene Verbindlichkeiten</span><span class="s">${vb.length === 1 ? esc(vb[0].name) : vb.length + ' Einträge'}</span><span class="v">−${eur0(summe(vb.map(x => x.b)))}</span></button>`;
     h += `</div>`;
+  }
+  /* Zahlungen, die abgehen: dieser und die kommenden Monate; ein Tipp zeigt den Monat im Cashflow */
+  const zs = D.e.zZahl ? zahlungen() : [];
+  if (zs.length) {
+    h += `<button class="sec klapp" data-a="klapp" data-k="zahl" aria-expanded="${!D.e.zahlZu}">Zahlungen<span>bis ${mJahr(mPlus(m, D.e.zMon - 1))}<i class="kl">${ICON.runter}</i></span></button>`;
+    if (!D.e.zahlZu) h += `<div class="card">` + zs.map(z => `<button class="li" ${z.m ? `data-a="zmon" data-m="${z.m}"` : 'data-a="zu" data-v="kred"'}><span class="n${z.m ? '' : ' neg'}">${z.m ? mJahr(z.m) : 'Überfällig'}</span><span class="s">${z.p.slice(0, 3).map(x => esc(x.name) + ' ' + eur0(x.b)).join(' · ')}${z.p.length > 3 ? ' · und ' + (z.p.length - 3) + ' mehr' : ''}</span><span class="v">${eur0(z.S)}</span></button>`).join('') + `</div>`;
   }
   /* Cashflow und Schuldenfrei */
   const f = fluss(m), plaene = Object.values(D.kredite).map(kPlan);
@@ -811,8 +821,6 @@ function renderVerm() {
   const lk = liqKachel();
   if (lk) h += `<div class="figs zwei">${lk}</div>`;
   h += abschlussZeile();
-  const typen = TYPEN.map(ty => [ty, summe(ws.filter(([, w]) => w.typ === ty).map(([, w]) => wAm(w, t) ?? 0))]).filter(x => x[1] > 0);
-  if (typen.length > 1 && ges > 0) h += `<div class="card pad"><div class="stapel">${typen.map(x => `<i style="width:${x[1] * 100 / ges}%;background:${TYP_FARBE[x[0]]}"></i>`).join('')}</div><div class="legende">${typen.map(x => `<span><i style="background:${TYP_FARBE[x[0]]}"></i>${TYP_NAME[x[0]]} ${prozent(x[1], ges)} %</span>`).join('')}</div></div>`;
   for (const ty of TYPEN) {
     const g = ws.filter(([, w]) => w.typ === ty);
     if (!g.length) continue;
@@ -1389,6 +1397,8 @@ document.addEventListener('click', e => {
   if (a === 'wert') return blattWert(id);
   if (a === 'kredit') return blattKredit(id);
   if (a === 'verb') return blattVerb(id);
+  /* Übersicht: Art oder Zahlungen auf- und zuklappen; bleibt so, bis man es wieder ändert */
+  if (a === 'klapp') { const k = t.dataset.k; if (k === 'zahl') D.e.zahlZu = D.e.zahlZu ? 0 : 1; else D.e.auf = D.e.auf.includes(k) ? D.e.auf.filter(x => x !== k) : D.e.auf.concat(k); D.e = normE(D.e); return speichern(false); }
   if (a === 'zmon') { mSel = t.dataset.m; return zeige('fluss'); }
   if (a === 'sichern') return sichern();
   if (a === 'mon') { mSel = mPlus(mSel, +t.dataset.d); offen = {}; return render(); }

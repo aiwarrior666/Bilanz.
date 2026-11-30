@@ -364,6 +364,13 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await page.$$eval('#v-verm .sec', x => x.map(n => n.firstChild.textContent).filter(t => t !== 'Rendite')), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Vermögen: das Flüssigste oben');
   // sofort verfügbar: 2.000 + 21.000 + 5.100 = 28.100; mit Depots 133.100
   gleich(await ev(() => { const l = Bilanz.verfuegbar(); return [l.sofort, l.depots]; }), [2810000, 10500000], 'sofort verfügbar: Bargeld und Konten');
+  // Version 10: Kacheln sind in der Vorgabe aus (Wunsch: nur die große Zahl, dann die Auflistung) und lassen sich einschalten
+  pruef(!(await text('#v-verm')).includes('Sofort verfügbar'), 'Vermögen: Kachel in der Vorgabe aus');
+  await tab('start');
+  gleich(await page.$$eval('#v-start .figs', x => x.length), 0, 'Übersicht: keine Kacheln unter dem Nettovermögen');
+  await seite('verm'); await page.click('#dlg [data-k="vSofort"]'); await zu();
+  await seite('start'); await page.click('#dlg [data-k="zSofort"]'); await page.click('#dlg [data-k="zSummen"]'); await zu();
+  await tab('verm');
   pruef((await text('#v-verm')).includes('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel im Vermögen');
   await tab('start');
   pruef((await text('#v-start .figs')).startsWith('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel auf der Übersicht, vor Vermögen und Schulden');
@@ -394,9 +401,41 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   // heißt die einzige Position wie ihre Art, gibt es nichts aufzuklappen
   await page.click('#v-start .li.unter:has-text("Kasse")'); await page.fill('#f-name', 'Bargeld'); await speichern();
   gleich([(await unter())[0], await page.$$eval('#v-start [data-k="Bargeld"]', x => x.length)], ['Girokonto21.000 €', 0], 'gleicher Name nicht doppelt');
-  await seite('start'); await page.click('#dlg [data-k="zLiq"]'); await zu();
+  await seite('start'); await page.click('#dlg [data-k="zSofort"]'); await zu();
   pruef(!(await text('#v-start')).includes('Sofort verfügbar'), 'Kachel abschaltbar');
-  await seite('start'); await page.click('#dlg [data-k="zLiq"]'); await zu();
+  await seite('start'); await page.click('#dlg [data-k="zSofort"]'); await zu();
+  // Reihenfolge der Übersicht: Vermögen nach Art, dann Cashflow, die Zahlungen zuletzt
+  const so = await text('#v-start');
+  pruef(so.indexOf('Girokonto21.000 €') < so.indexOf('CashflowNovember') && so.indexOf('CashflowNovember') < so.indexOf('Zahlungenbis') && so.indexOf('Schuldenfrei') < so.indexOf('Zahlungenbis'), 'Cashflow steht vor den Zahlungen, die Zahlungen zuletzt');
+  // weitere Schalter: Eigenkapitalquote, Anteil in Prozent, Kacheln in Cashflow und Krediten
+  pruef((await text('#v-start .hero')).includes('Eigenkapital ') && so.includes('% des Vermögens'), 'Quote und Anteil in der Vorgabe an');
+  await seite('start'); await page.click('#dlg [data-k="zQuote"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
+  pruef(!(await text('#v-start .hero')).includes('Eigenkapital') && !(await text('#v-start')).includes('% des Vermögens'), 'Quote und Anteil abschaltbar');
+  await seite('start'); await page.click('#dlg [data-k="zQuote"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
+  await tab('kred');
+  pruef(!(await text('#v-kred')).includes('Raten im Monat'), 'Kredite: Kacheln in der Vorgabe aus');
+  await tab('start'); await seite('kred'); await page.click('#dlg [data-k="kKach"]'); await zu(); await tab('kred');
+  pruef((await text('#v-kred')).includes('Raten im Monat'), 'Kredite: Kacheln einschaltbar');
+  await tab('fluss');
+  gleich(await page.$$eval('#v-fluss .figs', x => x.length), 1, 'Cashflow: Kacheln in der Vorgabe an');
+  await tab('start'); await seite('fluss'); await page.click('#dlg [data-k="fKach"]'); await zu(); await tab('fluss');
+  gleich(await page.$$eval('#v-fluss .figs', x => x.length), 0, 'Cashflow: Kacheln abschaltbar');
+  await tab('start'); await seite('fluss'); await page.click('#dlg [data-k="fKach"]'); await zu();
+  // eigene Reihenfolge durch Ziehen: Vorgabe die größte zuerst (Girokonto 21.000, Tagesgeld 5.100); Tagesgeld am Griff über Girokonto ziehen
+  await seite('verm'); await page.click('#dlg [data-b="reihe"]');
+  const reihe = () => page.$$eval('#dlg .reihe', x => x.map(c => [...c.children].map(z => z.textContent)).find(c => c.includes('Girokonto')));
+  gleich(await reihe(), ['Girokonto', 'Tagesgeld'], 'Reihenfolge: Vorgabe die größte zuerst');
+  const griff = await page.locator('#dlg .zeile:has-text("Tagesgeld") .zug').boundingBox();
+  await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2); await page.mouse.down();
+  await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2 - 20, { steps: 4 }); await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2 - 40, { steps: 4 }); await page.mouse.up();
+  gleich(await reihe(), ['Tagesgeld', 'Girokonto'], 'Ziehen tauscht die Zeilen');
+  await page.click('#dlg [data-b="zu"]');
+  gleich((await unter()).slice(0, 2), ['Tagesgeld5.100 €', 'Girokonto21.000 €'], 'eigene Reihenfolge auf der Übersicht');
+  await tab('verm');
+  gleich(await page.$$eval('#v-verm [data-a="wert"] .n', x => x.map(n => n.textContent).filter(n => ['Girokonto', 'Tagesgeld'].includes(n))), ['Tagesgeld', 'Girokonto'], 'eigene Reihenfolge im Vermögen');
+  await page.reload();
+  gleich(await ev(() => Object.values(Bilanz.daten().werte).filter(w => w.typ === 'Konto').map(w => [w.name, w.pos]).sort()), [['Girokonto', 1], ['Tagesgeld', 0]], 'Reihenfolge bleibt nach dem Neuladen');
+  await tab('start');
   await page.reload();
   gleich(await ev(() => Object.values(Bilanz.daten().werte).filter(w => ['Bargeld', 'Offen'].includes(w.typ)).map(w => w.typ).sort()), ['Bargeld', 'Offen'], 'neue Arten bleiben nach dem Neuladen');
 

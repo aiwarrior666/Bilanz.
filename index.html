@@ -233,6 +233,12 @@ input::placeholder{color:var(--mid)}
 input[type="date"],input[type="month"]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
 input::-webkit-date-and-time-value{text-align:left;margin:0}
 .duo .fld{min-width:0}
+/* Leeres Datumsfeld: Das iPhone zeigt darin nichts an, es sieht aus wie kein Feld. Deshalb ein Hinweis („Datum wählen“), solange nichts gewählt ist
+   (required macht ein leeres Feld :invalid; ein Formular gibt es nicht, also prüft der Browser nichts). */
+.dat{position:relative;display:block;font-style:normal}
+.dat em{display:none;position:absolute;left:16px;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:16px;color:var(--at);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.dat input:invalid+em{display:block}
+.dat input:invalid::-webkit-datetime-edit{color:transparent}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:0;border-radius:999px;padding:7px 13px;min-height:36px;font-size:13.5px;font-weight:500;background:var(--surface);box-shadow:var(--rand-s);color:var(--ink)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:600}
@@ -295,7 +301,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 8;
+const VERSION = 9;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -934,6 +940,8 @@ const kopfB = t => `<div class="sh-head"><h2>${t}</h2><button class="x" type="bu
 const chips = (feld, liste, wahl, nm = x => x) => `<div class="chips">${liste.map(x => `<button type="button" class="chip" data-b="wahl" data-f="${feld}" data-v="${esc(x)}" aria-pressed="${String(x) === String(wahl)}">${esc(nm(x))}</button>`).join('')}</div>`;
 const fehler = t => { const e = dlg.querySelector('.err'); if (e) e.textContent = t; };
 const wert = id => (dlg.querySelector('#' + id) || {}).value;
+/* Datums- oder Monatsfeld mit Hinweis, solange es leer ist */
+const datum = (id, typ, w, hinweis = typ === 'month' ? 'Monat wählen' : 'Datum wählen') => `<i class="dat"><input id="${id}" type="${typ}" required value="${esc(w)}"><em>${hinweis}</em></i>`;
 /* „Gehört zu“: Immobilien und Praxis; ein zweiter Tipp hebt die Wahl auf */
 const objChips = (wahl, pflicht) => { const o = objekte(); return o.length ? `<div class="fld"><span>Gehört zu${pflicht ? '' : ' (optional)'}</span><div class="chips">${o.map(([id, w]) => `<button type="button" class="chip" data-b="obj" data-v="${esc(id)}" aria-pressed="${wahl === id}">${esc(w.name)}</button>`).join('')}</div></div>` : ''; };
 
@@ -978,7 +986,7 @@ function zeichneBuchung(fokus) {
   h += `<label class="fld"><span>Bezeichnung (optional)</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="${B.ko ? 'z. B. Hausgeld Lindenstraße' : 'z. B. Miete 2. OG, Entnahme'}"></label>`;
   h += `<div class="fld"><span>Wiederholung</span>${chips('rh', [0, 1, 3, 12], B.rh, x => RH[x])}</div>`;
   if (B.rh) {
-    h += `<div class="duo"><label class="fld"><span>Ab</span><input id="f-ab" type="month" value="${esc(B.ab)}"></label><label class="fld"><span>Bis (optional)</span><input id="f-bis" type="month" value="${esc(B.bis)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Ab</span><input id="f-ab" type="month" value="${esc(B.ab)}"></label><label class="fld"><span>Bis (optional)</span>${datum('f-bis', 'month', B.bis, 'offen')}</label></div>`;
     if (B.typ === 'p' && B.gilt > B.ab) h += `<p class="note">Ein neuer Betrag gilt ab ${mVoll(B.gilt)}. Frühere Monate bleiben, wie sie waren.</p>`;
   } else h += `<label class="fld"><span>Datum</span><input id="f-d" type="date" value="${esc(B.d || heute())}"></label>`;
   h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${B.id ? `<button class="ghost danger" type="button" data-b="loeschen">Löschen</button>` : ''}</div>`;
@@ -1074,6 +1082,12 @@ function planAus() {
   if (frei == null || frei >= lauf) return 'Die tilgungsfreie Zeit muss kürzer sein als die Laufzeit.';
   return { art: 'plan', summe: sum, ab: B.ab, zins, lauf, frei, tilg: B.tilg === 'rate' ? 'rate' : 'gleich', rate: 0 };
 }
+function planVorschau() {
+  const p = planAus();
+  if (typeof p !== 'object') return 'Bei „Aufgenommen am“ den Tag wählen, an dem der Kredit ausgezahlt wurde, auch wenn das Jahre her ist. Die App rechnet von diesem Tag an. Sind Summe, Datum, Zinssatz und Laufzeit eingetragen, steht hier die Restschuld von heute.';
+  const ts = kTermine(p), erste = ts.find(x => x.tilg > 0), nae = ts.find(x => x.d > heute()), letzte = ts[ts.length - 1];
+  return `Restschuld heute ${eur(kAm(p, heute()) ?? p.summe)}${nae ? ' · nächste Zahlung am ' + datKurz(nae.d) + ': ' + eur(nae.zins + nae.tilg) : ''}. Erste Tilgung am ${datKurz(erste.d)}, letzte Rate am ${datKurz(letzte.d)}.`;
+}
 function zeichneKredit(fokus) {
   const k = B.id && D.kredite[B.id];
   let h = kopfB(k ? esc(k.name) : 'Neu anlegen');
@@ -1081,22 +1095,18 @@ function zeichneKredit(fokus) {
   h += `<label class="fld"><span>Name</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Darlehen Lindenstraße, Praxiskredit"></label>`;
   h += `<div class="fld"><span>Berechnung</span>${chips('art', ['', 'plan'], B.art, x => K_ART[x])}</div>`;
   if (B.art === 'plan') {
-    h += `<div class="duo"><label class="fld"><span>Kreditsumme</span><input id="f-summe" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.summe)}"></label><label class="fld"><span>Aufgenommen am</span><input id="f-ab" type="date" value="${esc(B.ab)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Kreditsumme</span><input id="f-summe" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.summe)}"></label><label class="fld"><span>Aufgenommen am</span>${datum('f-ab', 'date', B.ab)}</label></div>`;
     h += `<div class="duo"><label class="fld"><span>Zinssatz im Jahr</span><input id="f-zins" type="text" inputmode="decimal" autocomplete="off" placeholder="0 %" value="${esc(B.zins)}"></label><label class="fld"><span>Laufzeit in Jahren</span><input id="f-lauf" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 10" value="${esc(B.lauf)}"></label></div>`;
-    h += `<div class="duo"><label class="fld"><span>Tilgungsfrei, Jahre</span><input id="f-frei" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 2" value="${esc(B.frei)}"></label><label class="fld"><span>Zinsbindung bis</span><input id="f-bind" type="month" value="${esc(B.bind)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Tilgungsfrei, Jahre</span><input id="f-frei" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 2" value="${esc(B.frei)}"></label><label class="fld"><span>Zinsbindung bis</span>${datum('f-bind', 'month', B.bind, 'optional')}</label></div>`;
     h += `<div class="fld"><span>Tilgung</span>${chips('tilg', ['gleich', 'rate'], B.tilg, x => K_TILG[x])}</div>`;
-    /* gleich zeigen, was daraus wird: zum Abgleich mit dem Plan der Bank */
-    const p = planAus();
-    if (typeof p === 'object') {
-      const ts = kTermine(p), erste = ts.find(x => x.tilg > 0), nae = ts.find(x => x.d > heute()), letzte = ts[ts.length - 1];
-      h += `<p class="note">Restschuld heute ${eur(kAm(p, heute()) ?? p.summe)}${nae ? ' · nächste Zahlung am ' + datKurz(nae.d) + ': ' + eur(nae.zins + nae.tilg) : ''}. Erste Tilgung am ${datKurz(erste.d)}, letzte Rate am ${datKurz(letzte.d)}.</p>`;
-    }
+    /* gleich zeigen, was daraus wird: zum Abgleich mit dem Plan der Bank; wird beim Tippen und nach der Wahl des Datums erneuert (planVorschau) */
+    h += `<p class="note" id="k-vor">${planVorschau()}</p>`;
     h += `<p class="note">Zinsen und Tilgung werden am Quartalsende fällig (Ende März, Juni, September, Dezember). Die Laufzeit zählt ab der Aufnahme und enthält die tilgungsfreie Zeit; in ihr fallen nur Zinsen an. ${B.tilg === 'rate' ? 'Gleiche Rate: Zinsen und Tilgung zusammen bleiben gleich (Annuität).' : 'Gleiche Tilgung: jedes Quartal derselbe Betrag, die Zinsen sinken.'}</p>`;
   } else {
     h += `<div class="duo"><label class="fld"><span>Restschuld</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Stand vom</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
     if (k && !istPlan(k) && k.st.length && monateZw(k.st[k.st.length - 1].d, heute()) > 0) h += `<p class="note">Heute geschätzt: ${eur(kHeute(k))}. Trag den Stand aus dem Kontoauszug ein, wenn du ihn hast.</p>`;
     h += `<div class="duo"><label class="fld"><span>Rate im Monat</span><input id="f-rate" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.rate)}"></label><label class="fld"><span>Zinssatz im Jahr</span><input id="f-zins" type="text" inputmode="decimal" autocomplete="off" placeholder="0 %" value="${esc(B.zins)}"></label></div>`;
-    h += `<div class="duo"><label class="fld"><span>Betrag am Anfang</span><input id="f-summe" type="text" inputmode="decimal" autocomplete="off" placeholder="optional" value="${esc(B.summe)}"></label><label class="fld"><span>Zinsbindung bis</span><input id="f-bind" type="month" value="${esc(B.bind)}"></label></div>`;
+    h += `<div class="duo"><label class="fld"><span>Betrag am Anfang</span><input id="f-summe" type="text" inputmode="decimal" autocomplete="off" placeholder="optional" value="${esc(B.summe)}"></label><label class="fld"><span>Zinsbindung bis</span>${datum('f-bind', 'month', B.bind, 'optional')}</label></div>`;
     h += `<p class="note">Beides optional: der Betrag für „getilgt in %“, die Zinsbindung für einen Hinweis zwei Jahre vor ihrem Ende. Läuft sie aus, trag den neuen Zinssatz, die Rate und die nächste Zinsbindung hier ein.</p>`;
   }
   h += objChips(B.obj);
@@ -1137,7 +1147,7 @@ function zeichneVerb(fokus) {
   let h = kopfB(x ? esc(x.name) : 'Neu anlegen');
   if (!x) h += `<div class="seg2"><button type="button" data-b="art" data-v="kred" aria-pressed="false">Kredit</button><button type="button" data-b="art" aria-pressed="true">Verbindlichkeit</button></div>`;
   h += `<label class="fld"><span>Name</span><input id="f-name" type="text" autocomplete="off" value="${esc(B.name)}" placeholder="z. B. Steuernachzahlung, Handwerker"></label>`;
-  h += `<div class="duo"><label class="fld"><span>Betrag</span><input id="f-b" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.b)}"></label><label class="fld"><span>Fällig am</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
+  h += `<div class="duo"><label class="fld"><span>Betrag</span><input id="f-b" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.b)}"></label><label class="fld"><span>Fällig am</span>${datum('f-d', 'date', B.d)}</label></div>`;
   h += `<p class="note">${x && x.bez ? 'Bezahlt am ' + datKurz(x.bez) + '. Sie zählt nicht mehr zu den Schulden, steht aber weiter im Cashflow im Monat der Fälligkeit.' : 'Zählt zu den Schulden, bis du sie als bezahlt markierst, und steht im Cashflow im Monat der Fälligkeit.'}</p>`;
   h += `<p class="err"></p><div class="fuss"><button class="primary" type="button" data-b="speichern">Speichern</button>${x ? `<button class="ghost" type="button" data-b="bezahlt">${x.bez ? 'Wieder offen' : 'Bezahlt'}</button><button class="ghost danger" type="button" data-b="loeschen">Löschen</button>` : ''}</div>`;
   oeffne(h, fokus);
@@ -1321,6 +1331,11 @@ dlg.addEventListener('click', e => {
     if (a === 'allesweg') { if (!confirm('Wirklich alle Daten löschen? Die Kopien auf diesem Gerät bleiben, damit lässt es sich rückgängig machen.')) return; const vorher = JSON.stringify(D), e = D.e; D = leer(); D.e = e; schliesse(); speichern(); return zeigeToast('Alles gelöscht', vorher); }
   }
 });
+/* Kredit nach Plan: Die Vorschau (Restschuld heute, nächste Zahlung) folgt den Eingaben. Nur ihr Text wird erneuert, das Blatt nicht neu gezeichnet:
+   Am iPhone meldet der Datumswähler jede Bewegung, ein neu gezeichnetes Feld würde ihn schließen. */
+const vorschauNeu = e => { const v = B && B.t === 'k' && B.art === 'plan' && e.target.matches('input') && dlg.querySelector('#k-vor'); if (v) { leseKredit(); v.textContent = planVorschau(); } };
+dlg.addEventListener('input', vorschauNeu);
+dlg.addEventListener('change', vorschauNeu);
 /* Enter im Feld speichert */
 /* im Monatsabschluss springt Enter ins nächste Feld, erst im letzten wird gespeichert */
 dlg.addEventListener('keydown', e => {

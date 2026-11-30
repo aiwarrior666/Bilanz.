@@ -246,7 +246,17 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await tab('kred'); await page.click('#kopf');
   await page.fill('#f-name', 'Plankredit'); await chip('art', 'plan');
   gleich(await page.inputValue('#f-name'), 'Plankredit', 'Name bleibt beim Wechsel der Berechnung');
-  await page.fill('#f-summe', '120.000'); await page.fill('#f-ab', '2025-05-15'); await page.fill('#f-zins', '4'); await page.fill('#f-lauf', '5'); await page.fill('#f-frei', '5');
+  // leeres Datum: Hinweis „Datum wählen“ steht im Feld (am iPhone wäre es sonst leer und nicht zu erkennen); nach der Wahl ist er weg
+  const hinweis = () => ev(() => { const e = document.querySelector('#f-ab + em'); return [e.textContent, getComputedStyle(e).display]; });
+  gleich(await hinweis(), ['Datum wählen', 'block'], 'leeres Datum der Aufnahme zeigt einen Hinweis');
+  pruef((await text('#dlg')).includes('auch wenn das Jahre her ist'), 'Erklärung: rechnet ab der Aufnahme');
+  await page.fill('#f-summe', '120.000'); await page.fill('#f-ab', '2025-05-15');
+  gleich((await hinweis())[1], 'none', 'Hinweis weg, sobald ein Datum gewählt ist');
+  // die Vorschau folgt den Eingaben, ohne dass das Blatt neu gezeichnet wird (dasselbe Feld bleibt stehen, sonst schlösse sich am iPhone der Datumswähler)
+  // hier noch ohne tilgungsfreie Zeit: 60 ÷ 3 = 20 Raten je 6.000; bis heute sechs Quartalsenden (30.6.2025 bis 30.9.2026) → 120.000 − 36.000 = 84.000
+  await ev(() => { document.querySelector('#f-ab').dataset.selbes = '1'; });
+  await page.fill('#f-zins', '4'); await page.fill('#f-lauf', '5'); await page.fill('#f-ab', '2025-05-15'); await page.dispatchEvent('#f-ab', 'change');
+  gleich([await ev(() => document.querySelector('#f-ab').dataset.selbes), (await text('#k-vor')).includes('Restschuld heute 84.000,00 €')], ['1', true], 'Vorschau folgt den Eingaben, ohne das Blatt neu zu zeichnen'); await page.fill('#f-zins', '4'); await page.fill('#f-lauf', '5'); await page.fill('#f-frei', '5');
   await speichern();
   pruef((await text('#dlg .err')).includes('kürzer sein als die Laufzeit'), 'tilgungsfrei kürzer als die Laufzeit');
   await page.fill('#f-frei', '1'); await chip('tilg', 'gleich');
@@ -258,6 +268,9 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(pl.t, [['2025-06-30', 60000, 0], ['2025-09-30', 120000, 0], ['2025-12-31', 120000, 0], ['2026-03-31', 120000, 0], ['2026-06-30', 120000, 750000], ['2026-09-30', 112500, 750000]], 'Plan: Zinsen und Tilgung je Quartalsende');
   gleich([pl.n, pl.ende], [20, ['2030-03-31', 0]], 'Plan: 20 Termine, letzte Rate 31.3.2030');
   gleich(pl.am, [null, 12000000, 11250000, 10500000], 'Plan: Restschuld vor der Aufnahme, vor und nach der ersten Tilgung, heute');
+  // Aufnahme vor Jahren: 100.000 am 1.1.2022, 3 %, 10 Jahre, nicht tilgungsfrei, gleiche Tilgung → 40 Raten je 2.500 ab 31.3.2022.
+  // Bis heute (15.11.2026) 19 Quartalsenden (2022 bis 2025 je 4, 2026 drei) → 47.500 getilgt, Restschuld 52.500; 31.12.2026: Zinsen 52.500 × 0,75 % = 393,75
+  gleich(await ev(() => { const k = { art: 'plan', summe: 10000000, ab: '2022-01-01', lauf: 120, frei: 0, zins: 3, tilg: 'gleich' }, t = Bilanz.kTermine(k).find(x => x.d === '2026-12-31'); return [Bilanz.kAm(k, '2026-11-15'), t.zins, t.tilg]; }), [5250000, 39375, 250000], 'Plan: Kredit von vor Jahren rechnet ab der Aufnahme');
   // ab heute: 14 Raten, Restschuld davor 105.000, 97.500, …, 7.500 = 7.500 × (1 + … + 14) = 787.500 → 1 % davon 7.875 Zinsen; Nov. 2026 bis März 2030 = 40 Monate
   gleich(pl.p, { n: 40, z: 787500, ende: '2030-03' }, 'Plan: schuldenfrei und Zinsen bis dahin');
   gleich(await ev(() => Bilanz.nettoAm('2026-11-15')), vorN - 10500000, 'Plan: Restschuld zählt im Nettovermögen');

@@ -287,7 +287,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 5;
+const VERSION = 6;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1392,7 +1392,12 @@ zeige(location.hash.slice(1) || D.e.start);
 /* iOS bitten, den Speicher nicht von selbst zu leeren */
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  /* Die App vom Home-Bildschirm bleibt oft tagelang offen und wird nur nach vorn geholt: beim Start und bei jedem Zurückkommen nach einer neuen Version sehen */
+  navigator.serviceWorker.register('sw.js').then(r => {
+    const pruefe = () => r.update().catch(() => {});
+    pruefe();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefe(); });
+  }).catch(() => {});
   /* neue Version: einmal neu laden, aber nie bei offenem Blatt */
   /* beim allerersten Besuch übernimmt der Service Worker auch, dann aber ohne Neuladen */
   const hatte = !!navigator.serviceWorker.controller;

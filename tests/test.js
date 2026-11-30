@@ -344,6 +344,24 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef(!(await text('#v-start')).includes('Zahlungenbis'), 'Zahlungen abgeschaltet');
   await seite('start'); await page.click('#dlg [data-k="zZahl"]'); await zu();
 
+  // Version 7: Vermögen nach Verfügbarkeit. Stand hier: Girokonto 21.000, Tagesgeld 5.100, ETF 105.000, Wohnung 300.000, Praxis 400.000
+  // dazu Bargeld 2.000 und offene Posten der Praxis 30.000
+  await tab('verm');
+  for (const [n, typ, v] of [['Kasse', 'Bargeld', '2000'], ['Offene Rechnungen', 'Offen', '30000']]) { await page.click('#kopf'); await page.fill('#f-name', n); await chip('typ', typ); await page.fill('#f-v', v); await speichern(); }
+  gleich(await page.$$eval('#v-verm .sec', x => x.map(n => n.firstChild.textContent).filter(t => t !== 'Rendite')), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Vermögen: das Flüssigste oben');
+  // sofort verfügbar: 2.000 + 21.000 + 5.100 = 28.100; mit Depots 133.100
+  gleich(await ev(() => { const l = Bilanz.verfuegbar(); return [l.sofort, l.depots]; }), [2810000, 10500000], 'sofort verfügbar: Bargeld und Konten');
+  pruef((await text('#v-verm')).includes('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel im Vermögen');
+  await tab('start');
+  pruef((await text('#v-start .figs')).startsWith('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel auf der Übersicht, vor Vermögen und Schulden');
+  gleich(await page.$$eval('#v-start .figs .fig', x => { const r = x.map(n => n.getBoundingClientRect()); return [x.length, r[1].top === r[2].top, r[0].width > r[1].width * 1.9]; }), [3, true, true], 'Vermögen und Schulden nebeneinander unter der breiten Kachel');
+  gleich(await page.$$eval('#v-start .li.ov .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
+  await seite('start'); await page.click('#dlg [data-k="zLiq"]'); await zu();
+  pruef(!(await text('#v-start')).includes('Sofort verfügbar'), 'Kachel abschaltbar');
+  await seite('start'); await page.click('#dlg [data-k="zLiq"]'); await zu();
+  await page.reload();
+  gleich(await ev(() => Object.values(Bilanz.daten().werte).filter(w => ['Bargeld', 'Offen'].includes(w.typ)).map(w => w.typ).sort()), ['Bargeld', 'Offen'], 'neue Arten bleiben nach dem Neuladen');
+
   // 320 px: nichts seitlich wischbar, in allen Ansichten und Blättern
   await page.setViewportSize({ width: 320, height: 640 });
   for (const v of ['start', 'fluss', 'verm', 'kred']) {

@@ -234,7 +234,7 @@ dialog[open]{animation:sheet .46s cubic-bezier(.2,1.16,.32,1) both}
 dialog.zu{animation:sheetZu .15s ease-in both}
 @keyframes sheet{from{transform:translateY(64px) scale(.96);opacity:0}}
 @keyframes sheetZu{to{transform:translateY(60px);opacity:0}}
-/* Scharfstellen (Version 12, wie Track. v162; Aarons Wort: „dieses schnelle Rein- und Rauskommen mit Schärfe und Unschärfe … überall, wo es Sinn macht“): Hinter einem Blatt wächst die Unschärfe
+/* Scharfstellen (Version 12, wie Track. v162; Wunsch: „dieses schnelle Rein- und Rauskommen mit Schärfe und Unschärfe … überall, wo es Sinn macht“): Hinter einem Blatt wächst die Unschärfe
    von blur(0) auf und nimmt wieder ab; was kommt, wird scharf, was geht, unscharf. Das Kommen steht im Script (scharf(), oeffne, auftritt, gleit): Ein Blatt wird hier oft neu gezeichnet und darf dabei nicht noch einmal kommen. */
 @keyframes glasAn{from{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1)}}
 @keyframes glasAus{to{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1)}}

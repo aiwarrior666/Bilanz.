@@ -1,6 +1,6 @@
 # Bilanz. – Projektwissen
 
-Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbstständig mit Praxis, vermietete Immobilien, mehrere Konten und Depots). Er mag es einfach, übersichtlich, unkompliziert; alles wird von Hand eingetragen. Das Gedächtnis des Nutzers liegt im privaten Repo `aiwarrior666/Obsidian`. Zu Beginn einbinden, dessen `CLAUDE.md` befolgen und `projects/bilanz/project.md` lesen (dort Privates: Wünsche, Rückmeldungen, Entscheidungen). Technik und Regeln stehen hier. Am Ende beides aktualisieren (dort Stand, Log und `projects/_index.md`) und beide Repos pushen.
+Nebenprojekt des Nutzers: Finanzübersicht für eine andere Person. Die App soll einfach, übersichtlich und unkompliziert sein; alles wird von Hand eingetragen. Das Gedächtnis des Nutzers liegt im privaten Repo `aiwarrior666/Obsidian`. Zu Beginn einbinden, dessen `CLAUDE.md` befolgen und `projects/bilanz/project.md` lesen (dort Privates: Wünsche, Rückmeldungen, Entscheidungen). Technik und Regeln stehen hier. Am Ende beides aktualisieren (dort Stand, Log und `projects/_index.md`) und beide Repos pushen.
 
 ## Regeln (immer)
 - **Dieses Repository ist öffentlich.** Nie Daten, Zahlen, Namen, Adressen, Objekte oder Bildschirmfotos der Nutzer hierher, auch nicht in Tests, Kommentare oder Commit-Nachrichten. Nur Unkritisches: Code, erfundene Beispieldaten, allgemeine Regeln. Bilder aus dem Test-Browser nur in den Arbeitsordner der Sitzung, nie ins Repo.
@@ -37,14 +37,14 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 - Prozent aus Cent rechnen; Nutzertexte immer durch `esc()`; Fokus ins erste Feld sofort setzen (sonst keine Tastatur am iPhone). Datums- und Monatsfelder, die leer sein können, immer mit `datum()` bauen: Das iPhone zeigt in einem leeren Datumsfeld nichts, es wird übersehen (so passiert bei „Aufgenommen am“); `datum()` legt einen Hinweis („Datum wählen“) hinein. Ein Blatt nie neu zeichnen, während ein Datumsfeld bedient wird (der Wähler am iPhone meldet jede Bewegung und ginge zu): nur Texte erneuern, wie `planVorschau` in `#k-vor`. Ziehen (Reihenfolge): mit Zeiger-Ereignissen am Griff (`touch-action:none`), bewegt wird die Nachbarzeile, nie die gezogene.
 
 ## Design (immer identisch mit Track.)
-- Aarons Wort (01.12.2026): Das Design ist immer dasselbe wie in Track.; nur Inhalt und Funktionen richten sich nach dem Nutzer dieser App. Ändert sich das Design in Track., zieht Bilanz. im selben Zug nach; hier wird nichts am Aussehen allein entschieden. Was Aaron gefällt, der Verlauf und der Stand stehen im Repo Track., `BEREICHE.md`, „Design im Einzelnen“ (kein Regelwerk, frei entwerfen in seine Richtung).
+- Vorgabe (01.12.2026): Das Design ist immer dasselbe wie in Track.; nur Inhalt und Funktionen richten sich nach dem Nutzer dieser App. Ändert sich das Design in Track., zieht Bilanz. im selben Zug nach; hier wird nichts am Aussehen allein entschieden. Was gefällt, der Verlauf und der Stand stehen im Repo Track., `BEREICHE.md`, „Design im Einzelnen“ (kein Regelwerk, frei entwerfen in seine Richtung).
 - Stand seit Version 11: „Aurora“ (Nachtblau, bläuliches Glas, ein ruhiges neutrales Licht von oben, Titelschrift Outfit eingebettet, Leiste als Glas-Kapsel mit Linse; große Zahl zählt, Monat wechseln durch Wischen, Blatt am Griff zuziehen; Blätter und Aufgeklapptes werden beim Kommen scharf, die Seite hinter einem Blatt unscharf; der Wechsel des Bereichs blendet nur kurz über, wie in iOS). Grün besser, Rot schlechter (bei Krediten ist fallen gut).
 - Technik bleibt fest: Farben über CSS-Variablen, Eingabefelder 16 px (sonst zoomt iOS), Tippflächen ab 44 px, hell, dunkel und 320 px Breite, „Bewegung reduzieren“.
 - Verläufe als Klappzeile mit Anzahl; jede Angabe nur einmal je Ansicht.
 - Keine Schmuck-Grafik: Die farbigen Anteilsbalken (Vermögen nach Art) sind seit Version 8 entfernt, sie sagten dem Nutzer nichts. Grafik nur, wenn sie eine Frage beantwortet (Verlauf, Cashflow je Monat).
 
 ## Testen
-- `node tests/test.js`: 189 Prüfungen mit fester Uhr (15.11.2026) und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Was neu zu prüfen ist, entscheidet das Plugin `ponytail` (Aarons Wort, 01.12.2026).
+- `node tests/test.js`: 189 Prüfungen mit fester Uhr (15.11.2026) und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Was neu zu prüfen ist, entscheidet das Plugin `ponytail` (Vorgabe, 01.12.2026).
 
 ## Offen
 - Adresse `https://aiwarrior666.github.io/Bilanz./` läuft (GitHub Pages aus `main`, ein bis zwei Minuten nach dem Push).

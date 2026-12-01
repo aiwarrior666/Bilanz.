@@ -437,7 +437,7 @@ const leseEur = s => {
   const n = Number(s);
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 };
-/* Jahre mit Komma („7,5“) → Monate */
+/* Zinssatz mit Komma („3,5“ oder „3,5 %“) → Zahl; leer = 0, unlesbar = null */
 const leseZins = s => { s = String(s ?? '').trim().replace('%', '').replace(',', '.'); if (!s) return 0; const n = Number(s); return Number.isFinite(n) && n >= 0 && n < 100 ? n : null; };
 const zinsTxt = z => zahl(z, z % 1 ? 2 : 0).replace(/(,\d)0$/, '$1') + ' %';
 const centFeld = c => c == null ? '' : zahl(c / 100, c % 100 ? 2 : 0);
@@ -502,7 +502,7 @@ function normE(e) {
   return z;
 }
 /* gAm: letzte Änderung, sAm: letzte Sicherung nach draußen, offen: erste Änderung seit der letzten Sicherung (Millisekunden) */
-const leer = () => ({ posten: {}, buch: {}, werte: {}, kredite: {}, verb: {}, e: normE(), gAm: 0, sAm: 0, offen: 0, seit: heute() });
+const leer = () => ({ posten: {}, buch: {}, werte: {}, kredite: {}, verb: {}, e: normE(), gAm: 0, sAm: 0, offen: 0 });
 const istTag = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const istMon = m => typeof m === 'string' && /^\d{4}-\d{2}$/.test(m);
 const ganz = n => Number.isFinite(+n) ? Math.round(+n) : 0;
@@ -530,7 +530,6 @@ function norm(d) {
     for (const [id, v] of Object.entries(d[g])) if (v && typeof v === 'object') { const n = NORM[g](v); if (n) z[g][id] = n; }
   z.e = normE(d.e);
   for (const k of ['gAm', 'sAm', 'offen']) if (Number.isFinite(d[k])) z[k] = d[k];
-  if (istTag(d.seit)) z.seit = d.seit;
   return z;
 }
 function laden() { try { return norm(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return leer(); } }
@@ -1668,7 +1667,6 @@ $('#datei').addEventListener('change', async e => {
     if (!j || j.app !== 'bilanz' || !j.daten) throw new Error();
     const neu = norm(j.daten), vorher = JSON.stringify(D);
     for (const g of GRUPPEN) Object.assign(D[g], neu[g]);
-    if (neu.seit < D.seit) D.seit = neu.seit;
     /* Einstellungen aus der Sicherung nur, wenn hier noch nichts eingetragen war (neues Gerät) */
     if (!JSON.parse(vorher).werte || !Object.keys(JSON.parse(vorher).werte).length) D.e = neu.e;
     schliesse(); speichern(true, true);

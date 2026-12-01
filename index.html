@@ -538,7 +538,8 @@ let D = laden();
 /* aenderung = false für Dinge, die keine Daten ändern (Sicherung gespeichert, Einstellungen) */
 function speichern(aenderung = true, fest = false) {
   if (aenderung) { D.gAm = Date.now(); if (!D.offen) D.offen = D.gAm; version(fest); }
-  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { zeigeToast('Speichern fehlgeschlagen', false); }
+  /* die Meldung kommt nach denen des Aufrufers („Gespeichert“, „… gelöscht“), sonst überdecken sie den Fehler */
+  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { setTimeout(() => zeigeToast('Speichern fehlgeschlagen', false)); }
   anwenden(); render();
   /* Erinnerung „nach jeder Änderung“: ein Tipp führt zum Sichern in iCloud Drive */
   if (aenderung && D.e.erinn === 'sofort') zeigeToast('Gespeichert', false, true);

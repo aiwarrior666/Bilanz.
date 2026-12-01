@@ -576,6 +576,17 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await p3.click('[data-tab="start"]');
   const konten = await p3.$$eval('#v-start .li.unter', x => x.map(n => n.querySelector('.n').textContent));
   pruef(konten[konten.length - 1] === 'Zuletzt eingetragen' && konten.length > 2, 'Reihenfolge wie eingetragen: das neue, größte Konto steht zuletzt: ' + konten.join(', '));
+  /* Version 15: Im Blatt eines Kredits ist „Stand vom“ mit heute vorbelegt (bis Version 14 mit dem Datum des alten Stands: Ein neuer Betrag ersetzte ihn dann).
+     Auszug: 100.000 am 31.8.2026, Rate 1.000, ohne Zinsen. Am 15.11. kommt 98.000 vom Auszug dazu → zwei Stände, Restschuld heute 98.000 (vorher: ein Stand, 96.000).
+     Nur die Rate geändert (1.100): kein neuer Stand. */
+  await p3.click('[data-tab="kred"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Auszug'); await p3.fill('#f-v', '100.000'); await p3.fill('#f-d', '2026-08-31'); await p3.fill('#f-rate', '1.000'); await p3.click('#dlg [data-b="speichern"]');
+  const auszug = () => p3.evaluate(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Auszug'); return [k.st.map(x => [x.d, x.v]), Bilanz.kAm(k, '2026-11-15'), k.rate]; });
+  await p3.click('#v-kred [data-a="kredit"]:has-text("Auszug")');
+  gleich(await p3.inputValue('#f-d'), '2026-11-15', 'Kredit: „Stand vom“ ist mit heute vorbelegt');
+  await p3.fill('#f-v', '98.000'); await p3.click('#dlg [data-b="speichern"]');
+  gleich(await auszug(), [[['2026-08-31', 10000000], ['2026-11-15', 9800000]], 9800000, 100000], 'Kredit: neue Restschuld wird ein neuer Stand, der alte bleibt');
+  await p3.click('#v-kred [data-a="kredit"]:has-text("Auszug")'); await p3.fill('#f-rate', '1.100'); await p3.click('#dlg [data-b="speichern"]');
+  gleich(await auszug(), [[['2026-08-31', 10000000], ['2026-11-15', 9800000]], 9800000, 110000], 'Kredit: nur die Rate geändert, kein neuer Stand');
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

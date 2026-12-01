@@ -1349,7 +1349,7 @@ const K_ART = { '': 'Restschuld und Rate', plan: 'Nach Plan' };
 const K_FELDER = [['name', 'f-name'], ['v', 'f-v'], ['d', 'f-d'], ['rate', 'f-rate'], ['zins', 'f-zins'], ['summe', 'f-summe'], ['bind', 'f-bind'], ['ab', 'f-ab'], ['bis', 'f-bis']];
 function blattKredit(id) {
   const k = id ? D.kredite[id] : null, l = k && k.st[k.st.length - 1];
-  B = { t: 'k', id, art: k && istPlan(k) ? 'plan' : '', name: k ? k.name : '', v: l ? centFeld(l.v) : '', d: l ? l.d : heute(), rate: k && k.rate ? centFeld(k.rate) : '', zins: k && k.zins ? String(k.zins).replace('.', ',') : '', summe: k && k.summe ? centFeld(k.summe) : '', bind: k && k.bind || '', obj: k ? k.obj : null,
+  B = { t: 'k', id, art: k && istPlan(k) ? 'plan' : '', name: k ? k.name : '', v: l ? centFeld(l.v) : '', v0: l ? l.v : null, d: heute(), rate: k && k.rate ? centFeld(k.rate) : '', zins: k && k.zins ? String(k.zins).replace('.', ',') : '', summe: k && k.summe ? centFeld(k.summe) : '', bind: k && k.bind || '', obj: k ? k.obj : null,
     ab: k && k.ab || '', bis: k && (k.bis || (k.lauf ? tagPlus(k.ab, k.lauf) : '')) || '' };   // alter Plan: Enddatum aus der Laufzeit vorbelegt, die Rate fehlt noch
   zeichneKredit(id ? null : '#f-name');
 }
@@ -1409,8 +1409,8 @@ function speichereKredit() {
     if (v == null || v < 0) return fehler('Bitte die Restschuld eintragen.');
     if (zins == null) return fehler('Der Zinssatz sieht falsch aus (z. B. 3,5).');
     if (rate < 0) return fehler('Die Rate kann nicht negativ sein.');
-    const l = k.st[k.st.length - 1];
-    if (!l || l.v !== v || l.d !== d) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+    /* wie bei den Positionen: das Datum ist mit heute vorbelegt, ein neuer Stand entsteht nur, wenn sich etwas geändert hat; derselbe Tag ersetzt */
+    if (v !== B.v0 || d !== heute() || !k.st.length) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
     Object.assign(k, { art: null, rate, zins, summe: sum && sum > 0 ? sum : null }, gemeinsam); delete k.bis;
   }
   D.kredite[B.id || uid()] = k;

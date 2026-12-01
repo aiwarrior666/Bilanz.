@@ -505,6 +505,21 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await ziehQuer(120, 300, 160, 300); gleich(await monatT(), 'November 2026', '40 px gewischt: nichts wechselt');
   await ziehQuer(10, 300, 200, 300); gleich(await monatT(), 'November 2026', 'vom Rand gewischt: nichts wechselt');
   gleich(await page.evaluate(() => document.querySelector('#v-fluss').style.transform), '', 'die Ansicht steht nach dem Wischen wieder an ihrem Platz');
+  // Große Zahl zählt beim Wechsel des Bereichs hoch (Entwurf „Aurora“, zaehl()): in einem zweiten Fenster mit Bewegung und denselben Daten, Bild für Bild mitgelesen.
+  // Sie beginnt bei 70 % ihres Werts, wird nie größer als der Wert, und am Ende steht wieder genau der gezeichnete Text (gelesen im selben Augenblick wie der Tipp).
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' }), p2 = await ctx2.newPage();
+  p2.on('pageerror', e => fehler.push('Fehler in der Seite (mit Bewegung): ' + e.message));
+  await p2.clock.setFixedTime(new Date('2026-11-15T10:00:00'));
+  await p2.addInitScript(d => { if (!localStorage.getItem('bilanz.v1')) localStorage.setItem('bilanz.v1', d); }, await page.evaluate(() => localStorage.getItem('bilanz.v1')));
+  await p2.goto(URL_);
+  const zaehlt = await p2.evaluate(() => new Promise(fertig => {
+    document.querySelector('[data-tab="verm"]').click();
+    const t = document.querySelector('#v-verm .big').firstChild, ziel = t.nodeValue, wert = x => +x.replace(/\./g, ''), texte = [], t0 = performance.now();
+    const lies = () => { if (texte[texte.length - 1] !== t.nodeValue) texte.push(t.nodeValue); if (performance.now() - t0 < 900) requestAnimationFrame(lies); else fertig({ ziel, texte, w: texte.map(wert) }); };
+    requestAnimationFrame(lies); }));
+  pruef(zaehlt.texte.length > 3 && zaehlt.w[0] >= 0.69 * zaehlt.w[zaehlt.w.length - 1] && zaehlt.w[0] < zaehlt.w[zaehlt.w.length - 1] && zaehlt.w.every((w, i) => i === 0 || w >= zaehlt.w[i - 1]) && zaehlt.texte[zaehlt.texte.length - 1] === zaehlt.ziel && /^[\d.]+$/.test(zaehlt.ziel),
+    'große Zahl zählt hoch und endet genau beim gezeichneten Text: ' + JSON.stringify([zaehlt.ziel, zaehlt.texte.slice(0, 3), zaehlt.texte.length]));
+  await ctx2.close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');
   process.exit(fehler.length ? 1 : 0);

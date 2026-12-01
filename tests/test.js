@@ -527,6 +527,15 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await lesen('fluss', '[data-tab="fluss"]'); await soll('fluss', '[data-tab="fluss"]');
   const zF = await lesen('fluss', '#v-fluss [data-a="mon"][data-d="-1"]'), sF = await soll('fluss', '#v-fluss [data-a="mon"][data-d="-1"]'), eF = zF.w[zF.w.length - 1], ri = Math.sign(eF - zF.alt);
   pruef(eF !== zF.alt && zF.texte.length > 3 && zF.w[0] === zF.alt && zF.w.every((w, i) => i === 0 || (w - zF.w[i - 1]) * ri >= 0) && zF.ende === sF, 'große Zahl rollt beim Blättern vom alten zum neuen Wert und endet genau beim Wert ohne Bewegung: ' + JSON.stringify([zF.alt, zF.w.slice(0, 4), sF, zF.texte.length]));
+  /* Scharfstellen (Version 12): Beim Öffnen läuft am Inhalt des Blatts eine Bewegung von blur(10px) nach scharf, dahinter wächst die Unschärfe (glasAn);
+     danach steht kein Filter mehr. Ein Neuzeichnen des offenen Blatts startet nichts. Ohne Bewegung (p3) läuft nichts. */
+  const blatt = s => s.evaluate(() => { document.querySelector('[data-tab="start"]').click(); document.querySelector('#kopf').click();
+    const sh = document.querySelector('#dlg .sh'), l = sh.getAnimations(); return { n: l.length, von: l[0] ? l[0].effect.getKeyframes()[0].filter : '', hinten: getComputedStyle(document.querySelector('#dlg'), '::backdrop').animationName }; });
+  const b2 = await blatt(p2); await p2.waitForTimeout(600);
+  const danach = await p2.evaluate(() => { const s = getComputedStyle(document.querySelector('#dlg .sh')); return s.filter + ' ' + s.opacity + ' ' + document.querySelector('#dlg .sh').getAnimations().length; });
+  pruef(b2.n === 1 && b2.von === 'blur(10px)' && b2.hinten === 'glasAn' && danach === 'none 1 0', 'Blatt öffnet: Inhalt wird scharf, dahinter wächst die Unschärfe, danach kein Filter: ' + JSON.stringify(b2) + ' ' + danach);
+  const b3 = await blatt(p3);
+  pruef(b3.n === 0 && b3.hinten === 'none', 'Blatt öffnet mit „Bewegung reduzieren“: nichts läuft: ' + JSON.stringify(b3));
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

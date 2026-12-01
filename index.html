@@ -232,11 +232,23 @@ dialog:focus,dialog:focus-visible{outline:none}
 
 /* Blätter: schwebendes Glas mit Griff, Seite dahinter dunkel und unscharf */
 dialog{border:0;padding:0;margin:auto auto calc(var(--kb,0px) + 8px);width:calc(100% - 16px);max-width:464px;max-height:calc(92% - 8px);border-radius:32px;background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);box-shadow:var(--rand),0 24px 60px -24px rgba(0,0,0,.7);color:var(--ink);overflow:auto;overflow-x:hidden;overscroll-behavior:contain}
-dialog::backdrop{background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog::backdrop{background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(16px) saturate(1);backdrop-filter:blur(16px) saturate(1)}
 dialog[open]{animation:sheet .46s cubic-bezier(.2,1.16,.32,1) both}
 dialog.zu{animation:sheetZu .15s ease-in both}
 @keyframes sheet{from{transform:translateY(64px) scale(.96);opacity:0}}
 @keyframes sheetZu{to{transform:translateY(60px);opacity:0}}
+/* Scharfstellen (Version 12, wie Track. v162; Aarons Wort: „dieses schnelle Rein- und Rauskommen mit Schärfe und Unschärfe … überall, wo es Sinn macht“): Hinter einem Blatt wächst die Unschärfe
+   von blur(0) auf und nimmt wieder ab; was kommt, wird scharf, was geht, unscharf. Das Kommen steht im Script (scharf(), oeffne, auftritt, gleit): Ein Blatt wird hier oft neu gezeichnet und darf dabei nicht noch einmal kommen. */
+@keyframes glasAn{from{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1)}}
+@keyframes glasAus{to{background-color:transparent;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1)}}
+@keyframes unscharf{to{opacity:0;filter:blur(8px);transform:scale(.985)}}
+@keyframes toastAn{from{transform:translateY(8px) scale(.96);background-color:transparent;box-shadow:none;-webkit-backdrop-filter:blur(0) saturate(1);backdrop-filter:blur(0) saturate(1)}}
+@keyframes glasInhalt{from{opacity:0;filter:blur(6px)}}
+dialog[open]::backdrop{animation:glasAn .34s cubic-bezier(.22,.8,.24,1) both}
+dialog.zu::backdrop{animation:glasAus .15s cubic-bezier(.4,0,.6,1) forwards}
+dialog.zu>*{animation:unscharf .15s ease-in forwards}
+.toast{animation:toastAn .32s cubic-bezier(.22,.8,.24,1) both}
+.toast>*{animation:glasInhalt .26s .04s cubic-bezier(.2,.9,.25,1) backwards}
 @media (min-width:560px){dialog{margin:auto}}
 .sh{display:flex;flex-direction:column;gap:14px;padding:8px 16px 0}
 .griff{position:relative;width:36px;height:5px;border-radius:3px;background:var(--mid);opacity:.5;margin:0 auto 2px}
@@ -354,7 +366,7 @@ body.puls2:not(.ohne-licht){animation:ambPuls2 1.1s var(--aus)}
 button{transition:transform .12s ease,opacity .15s ease}
 @keyframes schweb{50%{transform:translateY(-5px)}}
 .empty .e-ic{animation:schweb 4.5s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,body.puls,body.puls2,.tab[aria-current="page"] svg,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
+@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,dialog[open]::backdrop,dialog.zu::backdrop,dialog.zu>*,.toast,.toast>*,body.puls,body.puls2,.tab[aria-current="page"] svg,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
 </style>
 </head>
 <body data-v="start">
@@ -384,7 +396,7 @@ button{transition:transform .12s ease,opacity .15s ease}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 11;
+const VERSION = 12;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1011,7 +1023,7 @@ function zeige(v, oben = true) {
 function auftritt(el, dir) {
   if (ruhig() || !el.animate) return;
   const aus = 'cubic-bezier(.16,1,.3,1)';
-  [...el.children].slice(0, 9).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translate3d(' + dir * 22 + 'px,16px,0) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 440, delay: i * 36, easing: aus, fill: 'backwards' }));
+  [...el.children].slice(0, 9).forEach((c, i) => c.animate([{ opacity: 0, filter: 'blur(8px)', transform: 'translate3d(' + dir * 22 + 'px,16px,0) scale(.98)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 440, delay: i * 36, easing: aus, fill: 'backwards' }));
   el.querySelectorAll('.g-line').forEach(p => { const L = p.getTotalLength(); if (L) p.animate([{ strokeDasharray: L, strokeDashoffset: L }, { strokeDasharray: L, strokeDashoffset: 0 }], { duration: 950, delay: 140, easing: aus, fill: 'backwards' }); });
   el.querySelectorAll('.g-area, .g-glow, .g-end').forEach(p => p.animate([{ opacity: 0 }, {}], { duration: 520, delay: 520, easing: 'ease-out', fill: 'backwards' }));
   el.querySelectorAll('.b-bar').forEach((p, i) => p.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 520, delay: 120 + i * 24, easing: aus, fill: 'backwards' }));
@@ -1078,13 +1090,13 @@ document.addEventListener('click', e => {
   setTimeout(() => {
     const b = box.querySelector(sel); if (!b || b.getAttribute('aria-expanded') !== 'true') return;
     let n = b.nextElementSibling;
-    for (let i = 0; n && i < 12 && !n.matches('[aria-expanded], .sec'); n = n.nextElementSibling, i++) if (n.animate) n.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: i * 18, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+    for (let i = 0; n && i < 12 && !n.matches('[aria-expanded], .sec'); n = n.nextElementSibling, i++) if (n.animate) n.animate([{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(-8px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 240, delay: i * 18, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   }, 0);
 }, true);
 
 /* Der neue Monat gleitet von der Seite herein, von der er kommt (d: 1 = Monat danach, −1 = davor) */
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-function gleit(d) { const v = $('#v-fluss'); if (!ruhig() && v.animate) v.animate([{ opacity: 0, transform: 'translateX(' + d * 56 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' }); }
+function gleit(d) { const v = $('#v-fluss'); if (!ruhig() && v.animate) v.animate([{ opacity: 0, filter: 'blur(6px)', transform: 'translateX(' + d * 56 + 'px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' }); }
 /* Zwischen Monaten wischen (Entwurf „Aurora“, wie in Track.): waagerecht über den Cashflow, wirkt wie ein Tipp auf den Pfeil (mindestens 60 px weit, höchstens 36 px schräg, in 0,7 s).
    Die Ansicht folgt dem Finger und federt zurück, oder der neue Monat gleitet herein. Nicht vom Bildschirmrand (dort wischt iOS zurück). */
 (function () {
@@ -1114,7 +1126,12 @@ let B = null;   // Zustand des offenen Blatts
 function oeffne(html, fokus) {
   dlg.classList.remove('zu');
   dlg.innerHTML = `<div class="sh"><div class="griff"></div>${html}</div>`;
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) {
+    dlg.showModal();
+    // nur beim Öffnen, nicht beim Neuzeichnen eines offenen Blatts: Der Inhalt wird scharf und setzt sich
+    const sh = dlg.firstElementChild;
+    if (!ruhig() && sh.animate) sh.animate([{ opacity: 0, filter: 'blur(10px)', transform: 'scale(1.035)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 340, delay: 30, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+  }
   /* sofort, nie verzögert: Das iPhone öffnet die Tastatur nur, wenn der Fokus direkt aus dem Tipp kommt */
   const f = fokus && dlg.querySelector(fokus);
   if (f) f.focus({ preventScroll: true }); else dlg.focus();

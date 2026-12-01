@@ -505,21 +505,29 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await ziehQuer(120, 300, 160, 300); gleich(await monatT(), 'November 2026', '40 px gewischt: nichts wechselt');
   await ziehQuer(10, 300, 200, 300); gleich(await monatT(), 'November 2026', 'vom Rand gewischt: nichts wechselt');
   gleich(await page.evaluate(() => document.querySelector('#v-fluss').style.transform), '', 'die Ansicht steht nach dem Wischen wieder an ihrem Platz');
-  // Große Zahl zählt beim Wechsel des Bereichs hoch (Entwurf „Aurora“, zaehl()): in einem zweiten Fenster mit Bewegung und denselben Daten, Bild für Bild mitgelesen.
-  // Sie beginnt bei 70 % ihres Werts, wird nie größer als der Wert, und am Ende steht wieder genau der gezeichnete Text (gelesen im selben Augenblick wie der Tipp).
-  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' }), p2 = await ctx2.newPage();
-  p2.on('pageerror', e => fehler.push('Fehler in der Seite (mit Bewegung): ' + e.message));
-  await p2.clock.setFixedTime(new Date('2026-11-15T10:00:00'));
-  await p2.addInitScript(d => { if (!localStorage.getItem('bilanz.v1')) localStorage.setItem('bilanz.v1', d); }, await page.evaluate(() => localStorage.getItem('bilanz.v1')));
-  await p2.goto(URL_);
-  const zaehlt = await p2.evaluate(() => new Promise(fertig => {
-    document.querySelector('[data-tab="verm"]').click();
-    const t = document.querySelector('#v-verm .big').firstChild, ziel = t.nodeValue, wert = x => +x.replace(/\./g, ''), texte = [], t0 = performance.now();
-    const lies = () => { if (texte[texte.length - 1] !== t.nodeValue) texte.push(t.nodeValue); if (performance.now() - t0 < 900) requestAnimationFrame(lies); else fertig({ ziel, texte, w: texte.map(wert) }); };
-    requestAnimationFrame(lies); }));
-  pruef(zaehlt.texte.length > 3 && zaehlt.w[0] >= 0.69 * zaehlt.w[zaehlt.w.length - 1] && zaehlt.w[0] < zaehlt.w[zaehlt.w.length - 1] && zaehlt.w.every((w, i) => i === 0 || w >= zaehlt.w[i - 1]) && zaehlt.texte[zaehlt.texte.length - 1] === zaehlt.ziel && /^[\d.]+$/.test(zaehlt.ziel),
-    'große Zahl zählt hoch und endet genau beim gezeichneten Text: ' + JSON.stringify([zaehlt.ziel, zaehlt.texte.slice(0, 3), zaehlt.texte.length]));
-  await ctx2.close();
+  // Große Zahl zählt beim Wechsel des Bereichs hoch und rollt, wenn sich ihr Wert ändert (Entwurf „Aurora“): in einem zweiten Fenster mit Bewegung und denselben Daten, Bild für Bild mitgelesen.
+  // Den richtigen Endwert liefert ein drittes Fenster mit denselben Daten und derselben Uhr, aber ohne Bewegung (dort steht er sofort). Beim Wechsel beginnt die Zahl bei 70 % und steigt nur; beim Blättern im Cashflow
+  // beginnt sie beim alten Wert (kein Aufblitzen des neuen) und läuft nur in eine Richtung zum neuen.
+  const gespeichert = await page.evaluate(() => localStorage.getItem('bilanz.v1'));
+  const fenster = async bewegung => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: bewegung ? 'no-preference' : 'reduce' }), s = await c.newPage();
+    s.on('pageerror', e => fehler.push('Fehler in der Seite (zweites Fenster): ' + e.message));
+    await s.clock.setFixedTime(new Date('2026-11-15T10:00:00'));
+    await s.addInitScript(d => { if (!localStorage.getItem('bilanz.v1')) localStorage.setItem('bilanz.v1', d); }, gespeichert);
+    await s.goto(URL_); return s; };
+  const p2 = await fenster(true), p3 = await fenster(false);
+  const lesen = (sicht, tipp) => p2.evaluate(([sicht, tipp]) => new Promise(fertig => {
+    const wert = x => +x.replace(/\./g, '').replace('−', '-'), vor = document.querySelector('#v-' + sicht + ' .big'), alt = vor ? wert(vor.firstChild.nodeValue) : null;
+    document.querySelector(tipp).click();
+    const t = document.querySelector('#v-' + sicht + ' .big').firstChild, texte = [], t0 = performance.now();
+    const lies = () => { if (texte[texte.length - 1] !== t.nodeValue) texte.push(t.nodeValue); if (performance.now() - t0 < 900) requestAnimationFrame(lies); else fertig({ alt, texte, w: texte.map(wert), ende: texte[texte.length - 1] }); };
+    requestAnimationFrame(lies); }), [sicht, tipp]);
+  const soll = (sicht, tipp) => p3.evaluate(([sicht, tipp]) => { document.querySelector(tipp).click(); return document.querySelector('#v-' + sicht + ' .big').firstChild.nodeValue; }, [sicht, tipp]);
+  const zV = await lesen('verm', '[data-tab="verm"]'), sV = await soll('verm', '[data-tab="verm"]'), eV = zV.w[zV.w.length - 1];
+  pruef(zV.texte.length > 3 && zV.w[0] >= 0.7 * eV - 1 && zV.w[0] < 0.85 * eV &&   /* das erste gelesene Bild liegt kurz nach dem Start bei 70 % */ zV.w.every((w, i) => i === 0 || w >= zV.w[i - 1]) && zV.ende === sV && /^[\d.]+$/.test(sV), 'große Zahl zählt hoch (ab 70 %, nur steigend) und endet genau beim Wert ohne Bewegung: ' + JSON.stringify([sV, zV.texte.slice(0, 3), zV.texte.length]));
+  await lesen('fluss', '[data-tab="fluss"]'); await soll('fluss', '[data-tab="fluss"]');
+  const zF = await lesen('fluss', '#v-fluss [data-a="mon"][data-d="-1"]'), sF = await soll('fluss', '#v-fluss [data-a="mon"][data-d="-1"]'), eF = zF.w[zF.w.length - 1], ri = Math.sign(eF - zF.alt);
+  pruef(eF !== zF.alt && zF.texte.length > 3 && zF.w[0] === zF.alt && zF.w.every((w, i) => i === 0 || (w - zF.w[i - 1]) * ri >= 0) && zF.ende === sF, 'große Zahl rollt beim Blättern vom alten zum neuen Wert und endet genau beim Wert ohne Bewegung: ' + JSON.stringify([zF.alt, zF.w.slice(0, 4), sF, zF.texte.length]));
+  await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');
   process.exit(fehler.length ? 1 : 0);

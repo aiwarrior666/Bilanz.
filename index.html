@@ -998,6 +998,7 @@ function render() {
 function zeige(v, oben = true) {
   if (!RENDER[v] || D.e.aus.includes(v)) v = 'start';
   const war = ansicht;
+  if (v !== war) { wechselt = true; setTimeout(() => { wechselt = false; }, 0); }
   if (v !== ansicht) offen = {};
   ansicht = v; document.body.dataset.v = v;
   [...document.querySelectorAll('.tab')].filter(b => !b.hidden).forEach((b, i) => { const an = b.dataset.tab === v; b.setAttribute('aria-current', an ? 'page' : 'false'); if (an) $('#tabs').style.setProperty('--i', i); });
@@ -1018,20 +1019,33 @@ function auftritt(el, dir) {
   el.querySelectorAll('.g-area, .g-glow, .g-end').forEach(p => p.animate([{ opacity: 0 }, {}], { duration: 520, delay: 520, easing: 'ease-out', fill: 'backwards' }));
   el.querySelectorAll('.b-bar').forEach((p, i) => p.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 520, delay: 120 + i * 24, easing: aus, fill: 'backwards' }));
   { const k = document.body.classList, a = k.contains('puls'); k.toggle('puls', !a); k.toggle('puls2', a); }   // zwei gleiche Animationen im Wechsel: startet neu, ohne dass die Seite dafür sofort neu vermessen werden muss
-  el.querySelectorAll('.big').forEach(zaehl);
+  el.querySelectorAll('.big').forEach(n => zaehl(n));
 }
-/* Große Zahl zählt in 0,6 s von 70 % auf ihren Wert (nur die Ziffern vor dem €-Zeichen, Punkt je Tausend); am Ende steht wieder genau der Text von vorher. */
-function zaehl(n) {
+/* Große Zahl zählt auf ihren Wert: beim Auftritt eines Bereichs in 0,6 s von 70 % aus, sonst vom Wert, der vorher dastand (von). Nur die Ziffern vor dem €-Zeichen, Punkt je Tausend;
+   der Startwert steht sofort da, am Ende steht wieder genau der gezeichnete Text. */
+const bigZahl = t => { const m = /^(−?)(\d[\d.]*)$/.exec(t); return m ? (m[1] ? -1 : 1) * +m[2].replace(/\./g, '') : null; };
+function zaehl(n, von, ms = 600) {
   const t = n.firstChild; if (!t || t.nodeType !== 3) return;
-  const ziel = t.nodeValue, m = /^(\D*)(\d[\d.]*)$/.exec(ziel);
-  if (!m) return;
-  const wert = +m[2].replace(/\./g, ''), t0 = performance.now();
-  if (!wert) return;
-  const schritt = z => { const k = Math.min(1, (z - t0) / 600);
-    t.nodeValue = k < 1 ? m[1] + zahl(Math.round(wert * (0.7 + 0.3 * (1 - Math.pow(1 - k, 4))))) : ziel;
+  const ziel = t.nodeValue, w1 = bigZahl(ziel);
+  if (w1 == null) return;
+  if (von == null) von = Math.round(w1 * 0.7);
+  if (von === w1) return;
+  const t0 = performance.now(), text = w => { const r = Math.round(w); return (r < 0 ? '−' : '') + zahl(Math.abs(r)); };
+  n.zielText = ziel; t.nodeValue = text(von);
+  const schritt = z => { const k = Math.max(0, Math.min(1, (z - t0) / ms));
+    t.nodeValue = k < 1 ? text(von + (w1 - von) * (1 - Math.pow(1 - k, 4))) : ziel;
     if (k < 1 && n.isConnected) requestAnimationFrame(schritt); };
   requestAnimationFrame(schritt);
 }
+/* Große Zahl rollt: Ändert sie sich, weil etwas eingetragen wurde oder ein anderer Monat gezeigt wird, zählt sie in 0,45 s vom alten auf den neuen Wert, statt zu springen
+   (so sieht man, was der Eintrag bewirkt). Je Bereich merkt sich ein Beobachter den letzten Wert; er sieht nur, dass der Bereich neu gezeichnet wurde.
+   Beim Wechsel des Bereichs (wechselt) zählt schon auftritt(); verborgene Bereiche merken sich nur den Wert. */
+const zahlAlt = {}; let wechselt = false;
+for (const v of ['start', 'fluss', 'verm', 'kred']) { const el = $('#v-' + v); new MutationObserver(() => {
+  const n = el.querySelector('.big'), w = n && n.firstChild && n.firstChild.nodeType === 3 ? bigZahl(n.zielText || n.firstChild.nodeValue) : null, alt = zahlAlt[v];
+  zahlAlt[v] = w;
+  if (w != null && alt != null && alt !== w && !el.hidden && !wechselt && !ruhig()) zaehl(n, alt, 450);
+}).observe(el, { childList: true }); }
 
 /* Linse ziehen (Entwurf „Aurora“, wie die Leiste in iOS 26): Finger auf die Leiste legen und seitlich ziehen, die Linse folgt dem Finger; beim Loslassen öffnet der Bereich unter ihr
    (über denselben Weg wie ein Tipp). Ein Tipp ohne Zug bleibt ein Tipp. Verlässt der Finger die Leiste weit nach oben oder bricht die Berührung ab, gleitet die Linse zurück. */

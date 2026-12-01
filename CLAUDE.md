@@ -5,9 +5,9 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 ## Regeln (immer)
 - **Dieses Repository ist öffentlich.** Nie Daten, Zahlen, Namen, Adressen, Objekte oder Bildschirmfotos der Nutzer hierher, auch nicht in Tests, Kommentare oder Commit-Nachrichten. Nur Unkritisches: Code, erfundene Beispieldaten, allgemeine Regeln. Bilder aus dem Test-Browser nur in den Arbeitsordner der Sitzung, nie ins Repo.
 - **Eingetragene Daten bleiben auf dem Gerät.** Die App sendet nie etwas: kein Server, kein Cloud-Dienst, kein Hochladen, keine Auswertung. Hinaus gehen Daten nur als Sicherung, die der Nutzer selbst speichert (Teilen-Menü). Gilt dauerhaft (bestätigt 30.11.2026); nichts vorschlagen oder bauen, das dagegen geht.
-- Sprache: Deutsch, einfache Worte, kurz. Oberfläche und Code-Kommentare auf Deutsch.
+- Oberfläche und Code-Kommentare auf Deutsch.
 - Nach jedem Arbeitsschritt committen und nach `main` pushen (Veröffentlichen ist erlaubt, auch wenn die Sitzung einen eigenen Zweig vorgibt: dann beide); `main` ist die Webseite.
-- Ehrlich sagen, was am iPhone nicht getestet werden konnte; vor neuen Funktionen eher fragen.
+- Vor neuen Funktionen eher fragen.
 
 ## Was die App ist (Stand: Version 10, 30.11.2026)
 - Gewünscht: „große Gesamtübersicht Vermögen und Cashflow“, eine Finanzübersicht mit den großen kommenden Zahlungsströmen, **nicht** die Wirtschaftlichkeit der Investments (Rendite deshalb in der Vorgabe aus). Vermögen aus Immobilien, Praxis, Depots/ETF, Konten gegen die Kredite; Cashflow: Einnahmen (Mieten, Praxis) gegen laufende Kosten der Objekte, Zinsen und Tilgung. **Keine Lebenshaltungskosten, keine kleinen Ausgaben** (bewusst entfernt in Version 2: nicht wieder einbauen). Kosten gibt es nur mit Objekt (Hausgeld, Grundsteuer, Instandhaltung, Versicherung).
@@ -47,6 +47,6 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 - `node tests/test.js`: 166 Prüfungen mit fester Uhr (15.11.2026) und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Zu jeder neuen Funktion eine Prüfung ergänzen.
 
 ## Offen
-- Adresse `https://aiwarrior666.github.io/Bilanz./` läuft (GitHub Pages aus `main`, ein bis zwei Minuten nach dem Push). Am iPhone noch nicht getestet.
+- Adresse `https://aiwarrior666.github.io/Bilanz./` läuft (GitHub Pages aus `main`, ein bis zwei Minuten nach dem Push).
 - Sondertilgungen: bewusst nicht gebaut (Nutzer wollte es nicht, 29.11.2026).
 - Kredit nach Plan: Die erste Tilgung liegt am ersten Quartalsende nach der tilgungsfreien Zeit; ob die Bank genauso zählt, zeigt der Abgleich mit ihrem Tilgungsplan (Vorschau im Blatt). Zahlweise ist fest vierteljährlich.

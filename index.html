@@ -406,11 +406,11 @@ const mName = m => MN[+m.slice(5, 7) - 1];
 const mVoll = m => mName(m) + ' ' + m.slice(0, 4);
 const monatsEnde = m => m + '-' + pad(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate());
 const datKurz = d => +d.slice(8, 10) + '.' + +d.slice(5, 7) + '.' + (d.slice(0, 4) === heute().slice(0, 4) ? '' : d.slice(2, 4));
-/* volle Monate zwischen zwei Tagen (Raten fallen einmal je Monat an) */
 /* Tag plus n Monate (der 31. wird zum Monatsende) und Zinstage nach deutscher Bankrechnung: jeder Monat 30, das Jahr 360 Tage */
 const tagPlus = (d, n) => { const m = mPlus(monat(d), n), e = monatsEnde(m), t = m + d.slice(7); return t > e ? e : t; };
 const tage30 = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 360 + (+b.slice(5, 7) - +a.slice(5, 7)) * 30 + Math.min(30, +b.slice(8, 10)) - Math.min(30, +a.slice(8, 10));
-const monateZw = (a, b) => Math.max(0, mIdx(b) - mIdx(a) - (+b.slice(8, 10) < +a.slice(8, 10) ? 1 : 0));
+/* volle Monate zwischen zwei Tagen (Raten fallen einmal je Monat an); am letzten Tag eines Monats ist er voll, auch wenn er kürzer ist (31.1. bis 28.2. = 1 Monat, wie tagPlus) */
+const monateZw = (a, b) => Math.max(0, mIdx(b) - mIdx(a) - (+b.slice(8, 10) < +a.slice(8, 10) && b < monatsEnde(monat(b)) ? 1 : 0));
 /* Monate bis zu einem Zeitpunkt: „14 Monaten“, ab zwei Jahren „2 J 3 M“ */
 const inM = n => n === 1 ? '1 Monat' : n <= 24 ? n + ' Monaten' : dauer(n);
 const dauer = n => { const j = Math.floor(n / 12), m = n % 12; return [j ? j + ' J' : '', m ? m + ' M' : ''].filter(Boolean).join(' ') || '0 M'; };

@@ -1245,8 +1245,8 @@ function speichereBuchung() {
     let hist = [{ ab, b }];
     if (B.typ === 'p') {
       hist = D.posten[B.id].hist.slice();
-      /* neuer Betrag ab dem gezeigten Monat; liegt der vor dem Beginn, gilt er von Anfang an */
-      if (b !== B.b0) hist = B.gilt > ab ? hist.filter(h => h.ab < B.gilt).concat({ ab: B.gilt, b }) : [{ ab, b }];
+      /* neuer Betrag ab dem gezeigten Monat; liegt der vor dem Beginn, gilt er von Anfang an. Spätere Beträge bleiben (z. B. eine schon eingetragene Erhöhung) */
+      if (b !== B.b0) { const von = B.gilt > ab ? B.gilt : ab; hist = hist.filter(h => h.ab < von).concat({ ab: von, b }, hist.filter(h => h.ab > von)); }
       /* Beginn verschoben: der Betrag, der dann gilt, beginnt dort */
       const vor = hist.filter(h => h.ab <= ab).pop() || hist[0];
       hist = [{ ab, b: vor.b }, ...hist.filter(h => h.ab > ab)];

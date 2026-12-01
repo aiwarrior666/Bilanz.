@@ -600,6 +600,12 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await p3.waitForTimeout(100);
   gleich(await p3.evaluate(v => [document.querySelector('#toast-t').textContent, Bilanz.daten().sAm === v, document.querySelector('#dlg').textContent.includes('seitdem geändert') || document.querySelector('#dlg').textContent.includes('Noch nie gesichert')], sVor), ['Sicherung fehlgeschlagen', true, true], 'Teilen scheitert: Meldung, nichts gilt als gesichert');
   await p3.click('#dlg [data-b="zu"]');
+  /* Einnahme „Staffel“: 1.000 ab September 2026, im Januar 2027 schon auf 1.200 erhöht. Im November auf 1.050 geändert:
+     gilt ab November, September und Oktober bleiben 1.000, die Erhöhung ab Januar bleibt 1.200 (bis Version 14 fiel sie weg). */
+  await p3.click('[data-tab="fluss"]'); await p3.click('#kopf'); await p3.fill('#f-b', '1.000'); await p3.fill('#f-name', 'Staffel'); await p3.fill('#f-ab', '2026-09'); await p3.click('#dlg [data-b="speichern"]');
+  const staffel = async (schritte, betrag) => { for (let i = 0; i < Math.abs(schritte); i++) await p3.click(`#v-fluss [data-a="mon"][data-d="${Math.sign(schritte)}"]`); await p3.click('#v-fluss [data-a="posten"]:has-text("Staffel")'); await p3.fill('#f-b', betrag); await p3.click('#dlg [data-b="speichern"]'); };
+  await staffel(2, '1.200'); await staffel(-2, '1.050');
+  gleich(await p3.evaluate(() => Object.values(Bilanz.daten().posten).find(x => x.name === 'Staffel').hist.map(h => [h.ab, h.b])), [['2026-09', 100000], ['2026-11', 105000], ['2027-01', 120000]], 'neuer Betrag: spätere Erhöhung bleibt');
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

@@ -1053,6 +1053,20 @@ function zaehl(n) {
   box.addEventListener('touchend', ende); box.addEventListener('touchcancel', ende);
 })();
 
+/* Aufklappen (Entwurf „Aurora“): Was unter einer Klappzeile aufgeht, gleitet kurz herein. Läuft nach dem Neuzeichnen: Dieser Lauscher hängt in der Einfangphase am Dokument,
+   merkt sich die Zeile und sieht gleich nach dem Tipp (dann steht die neue Ansicht) nach, ob sie jetzt offen ist. */
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-fold], [data-a="klapp"]');
+  if (!t || ruhig()) return;
+  const sel = t.dataset.fold ? '[data-fold="' + CSS.escape(t.dataset.fold) + '"]' : '[data-a="klapp"][data-k="' + CSS.escape(t.dataset.k) + '"]', box = t.closest('dialog') ? dlg : document;
+  if (t.getAttribute('aria-expanded') === 'true') return;
+  setTimeout(() => {
+    const b = box.querySelector(sel); if (!b || b.getAttribute('aria-expanded') !== 'true') return;
+    let n = b.nextElementSibling;
+    for (let i = 0; n && i < 12 && !n.matches('[aria-expanded], .sec'); n = n.nextElementSibling, i++) if (n.animate) n.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: i * 18, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+  }, 0);
+}, true);
+
 /* Der neue Monat gleitet von der Seite herein, von der er kommt (d: 1 = Monat danach, −1 = davor) */
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function gleit(d) { const v = $('#v-fluss'); if (!ruhig() && v.animate) v.animate([{ opacity: 0, transform: 'translateX(' + d * 56 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.16,1,.3,1)' }); }

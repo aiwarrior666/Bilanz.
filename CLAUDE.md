@@ -44,7 +44,7 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 - Keine Schmuck-Grafik: Die farbigen Anteilsbalken (Vermögen nach Art) sind seit Version 8 entfernt, sie sagten dem Nutzer nichts. Grafik nur, wenn sie eine Frage beantwortet (Verlauf, Cashflow je Monat).
 
 ## Testen
-- `node tests/test.js`: 189 Prüfungen mit fester Uhr (15.11.2026) und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Zu jeder neuen Funktion eine Prüfung ergänzen.
+- `node tests/test.js`: 189 Prüfungen mit fester Uhr (15.11.2026) und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Was neu zu prüfen ist, entscheidet der Skill `ponytail` (Aarons Wort, 01.12.2026).
 
 ## Offen
 - Adresse `https://aiwarrior666.github.io/Bilanz./` läuft (GitHub Pages aus `main`, ein bis zwei Minuten nach dem Push).

@@ -362,6 +362,55 @@ button{transition:transform .12s ease,opacity .15s ease}
 @keyframes schweb{50%{transform:translateY(-5px)}}
 .empty .e-ic{animation:schweb 4.5s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,dialog[open]::backdrop,dialog.zu::backdrop,dialog.zu>*,.toast,.toast>*,.tab[aria-current="page"] svg,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
+/* Angleich an Track v171 (Version 17): dieselben Maße wie dort (kompakter Kopf, Leiste, Kacheln, Blätter) und auf der Übersicht Karten mit dem Hauch der Bereichsfarbe
+   wie auf „Heute“ in Track. Inhalt, Reihenfolge und Funktionen bleiben, wie sie sind. Steht am Ende, damit es die Regeln darüber überschreibt. */
+.app,.view{gap:12px}
+.app{padding-bottom:calc(82px + var(--unten))}
+.top{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:20px;margin-bottom:-14px}
+.rund{width:30px;height:30px;color:var(--accent)}
+.rund::after{content:"";position:absolute;inset:-7px}
+.rund svg{width:14px;height:14px}
+.tab{padding:6px 0 5px}
+.tab svg{width:20px;height:20px}
+.toast{bottom:calc(70px + var(--unten))}
+.toast button{background:none;color:var(--accent);font-size:13.5px;padding:6px 8px}
+.toast button::after{inset:-8px}
+.hero{gap:2px;padding:0}
+.sub{font-size:12.5px;margin-top:2px}
+.sec{margin:8px 2px -6px}
+.mnav{margin-bottom:-4px}
+.mnav b{font-size:15px}
+.mnav button{position:relative;width:34px;height:34px;color:var(--accent)}
+.mnav button::after{content:"";position:absolute;inset:-5px}
+.mnav svg{width:17px;height:17px}
+.fig{gap:2px;padding:7px 9px 6px}
+.fig b{font-size:15px;letter-spacing:-.02em;line-height:1.05}
+.fig b small{font-family:var(--body);font-size:11px;font-weight:600;letter-spacing:0;margin-left:3px}
+.fig span{font-size:11px;font-weight:500;line-height:1.25}
+.b-bar,.b-bar.neg{opacity:.6}
+.b-bar{fill:var(--at)}
+.b-bar.neg{fill:var(--danger)}
+.b-bar.an{opacity:1}
+.b-bar.plan{opacity:.22}
+.hinweis{min-height:44px;padding:8px 16px;font-size:12.5px;color:var(--muted)}
+.empty{padding-top:9vh}
+.x{width:32px;height:32px;color:var(--ink)}
+.x::after{inset:-6px}
+.x svg{width:12px;height:12px}
+.fld>span{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;padding-left:0}
+input[type="text"],input[type="date"],input[type="month"]{padding:11px 14px}
+input[type="date"],input[type="month"]{min-height:46px}
+.chip{padding:5px 12px;font-size:12.5px}
+.chip[aria-pressed="true"]{box-shadow:none}
+.ghost{padding:8px 14px;font-size:13.5px;font-weight:500}
+.err{font-size:14px}
+/* Übersicht: je Karte der Hauch ihrer Bereichsfarbe von oben links (--c), Beträge der Arten in der Titelschrift; eine Karte mit nur einer Zeile gibt beim Tippen nach wie in Track */
+.card.hauch{background:radial-gradient(465px 180px at 0 0,color-mix(in srgb,var(--c) 11%,transparent),transparent 60%),var(--surface);transition:transform .25s var(--feder)}
+.card.hauch:has(>.li:only-child):active{transform:scale(.98)}
+.li.gr .v{font-family:var(--round);font-size:17px;font-weight:700;letter-spacing:-.025em;word-spacing:.12em}
+.li.gr .s{grid-column:1/-1}
+.card.hauch>.li.gr:only-child{padding:12px 14px}
+.card.hauch>.li.gr:only-child .v{font-size:20px}
 </style>
 </head>
 <body data-v="start">
@@ -391,7 +440,7 @@ button{transition:transform .12s ease,opacity .15s ease}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 16;
+const VERSION = 17;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -842,7 +891,7 @@ function renderStart() {
   const klappbar = (ty, ws) => !(ws.length === 1 && [TYP_NAME[ty], TYP_CHIP[ty]].includes(ws[0][1].name.trim()));
   const einzeln = (ty, ws) => !klappbar(ty, ws) || !D.e.auf.includes(ty) ? '' : ws.map(([id, w]) => `<button class="li unter" data-a="wert" data-id="${esc(id)}"><span class="n">${esc(w.name)}</span><span class="v">${eur0(wAm(w, t) ?? 0)}</span></button>`).join('');
   if (D.e.zArten && typen.length) {
-    h += `<div class="card">`;
+    h += `<div class="card hauch" style="--c:var(--c-verm)">`;
     h += typen.map(([ty, wert, sch, , ws]) => `<button class="li gr" ${klappbar(ty, ws) ? `data-a="klapp" data-k="${ty}" aria-expanded="${D.e.auf.includes(ty)}"` : 'data-a="zu" data-v="verm"'}><span class="n">${TYP_NAME[ty]}</span>${sch ? `<span class="s">Kredite ${eur0(sch)} · Eigenkapital ${eur0(wert - sch)}</span>` : D.e.zProz ? `<span class="s">${prozent(wert, verm)} % des Vermögens</span>` : ''}<span class="v">${eur0(wert)}${klappbar(ty, ws) ? `<i class="kl">${ICON.runter}</i>` : ''}</span></button>${einzeln(ty, ws)}`).join('');
     /* Kredite ohne Zuordnung stehen in einer eigenen Zeile, sonst ginge die Summe nicht auf */
     const frei = summe(Object.values(D.kredite).filter(k => !k.obj || !D.werte[k.obj]).map(kHeute));
@@ -857,12 +906,9 @@ function renderStart() {
   const offenK = Object.values(D.kredite).filter(k => kHeute(k) > 0);
   const frei = D.e.zFrei && offenK.length && plaene.every(Boolean) ? plaene.reduce((a, b) => (b.ende || '') > (a.ende || '') ? b : a) : null;
   if (!D.e.zFluss) f.E = f.R = f.K = f.V = 0;
-  if (f.E || f.R || f.K || f.V || frei) {
-    h += `<div class="card">`;
-    if (f.E || f.R || f.K || f.V) h += `<button class="li gr" data-a="zu" data-v="fluss"><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T, 'Einnahmen', f.K, f.V)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button>`;
-    if (frei && frei.ende) h += `<button class="li gr" data-a="zu" data-v="kred"><span class="n">Schuldenfrei</span><span class="s">Kredite in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button>`;
-    h += `</div>`;
-  }
+  /* je eine eigene Karte in der Farbe des Bereichs, in den der Tipp führt */
+  if (f.E || f.R || f.K || f.V) h += `<div class="card hauch" style="--c:var(--c-fluss)"><button class="li gr" data-a="zu" data-v="fluss"><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T, 'Einnahmen', f.K, f.V)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button></div>`;
+  if (frei && frei.ende) h += `<div class="card hauch" style="--c:var(--c-kred)"><button class="li gr" data-a="zu" data-v="kred"><span class="n">Schuldenfrei</span><span class="s">Kredite in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button></div>`;
   /* Zahlungen, die abgehen: dieser und die kommenden Monate; ein Tipp zeigt den Monat im Cashflow */
   const zs = D.e.zZahl ? zahlungen() : [];
   if (zs.length) {
@@ -928,7 +974,9 @@ function renderFluss() {
   ms.forEach((x, i) => {
     const r = rs[i], hgt = Math.max(r ? 3 : 0, Math.abs(r) / mx * (r < 0 ? unten : hoch)), X = i * (bw + gap);
     const cls = 'b-bar' + (r < 0 ? ' neg' : '') + (x === m ? ' an' : '') + (x > jetzt ? ' plan' : '');
-    if (hgt) svg += `<rect class="${cls}" x="${X.toFixed(1)}" y="${(r < 0 ? bas : bas - hgt).toFixed(1)}" width="${bw}" height="${hgt.toFixed(1)}" rx="${Math.min(bw / 2, hgt / 2).toFixed(1)}"/>`;
+    /* Balken wie in Track: an der Nulllinie gerade, außen gerundet (keine Kapseln) */
+    const rr = Math.min(5, bw / 2, hgt), x2 = X + bw, y1 = r < 0 ? bas : bas - hgt, y2 = y1 + hgt, n = z => z.toFixed(1);
+    if (hgt) svg += `<path class="${cls}" d="${r < 0 ? `M${n(X)} ${n(y1)}H${n(x2)}V${n(y2 - rr)}Q${n(x2)} ${n(y2)} ${n(x2 - rr)} ${n(y2)}H${n(X + rr)}Q${n(X)} ${n(y2)} ${n(X)} ${n(y2 - rr)}Z` : `M${n(X)} ${n(y2)}V${n(y1 + rr)}Q${n(X)} ${n(y1)} ${n(X + rr)} ${n(y1)}H${n(x2 - rr)}Q${n(x2)} ${n(y1)} ${n(x2)} ${n(y1 + rr)}V${n(y2)}Z`}"/>`;
     svg += `<text x="${(X + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" style="${x === m ? 'fill:var(--ink);font-weight:600' : ''}">${MN[i][0]}</text><rect class="b-hit" data-a="monat" data-m="${x}" x="${(X - gap / 2).toFixed(1)}" y="0" width="${(bw + gap).toFixed(1)}" height="${H}"/>`;
   });
   const S = k => summe(fs.map(x => x[k])), laeuft = j === jetzt.slice(0, 4);

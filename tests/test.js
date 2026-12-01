@@ -420,6 +420,13 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef((await text('#v-start .figs')).startsWith('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel auf der Übersicht, vor Vermögen und Schulden');
   gleich(await page.$$eval('#v-start .figs .fig', x => { const r = x.map(n => n.getBoundingClientRect()); return [x.length, r[1].top === r[2].top, r[0].width > r[1].width * 1.9]; }), [3, true, true], 'Vermögen und Schulden nebeneinander unter der breiten Kachel');
   gleich(await page.$$eval('#v-start .li.gr .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
+  /* Version 17 (Aussehen wie Track v171, Inhalt unverändert): Vermögen, Cashflow und Schuldenfrei je eine Karte mit dem Hauch ihrer Bereichsfarbe, in derselben Reihenfolge;
+     der kleine Knopf oben (30 px) lässt sich weiter auf 44 px treffen; Jahresbalken als Pfad (oben rund, unten gerade) */
+  gleich(await page.$$eval('#v-start .card.hauch', x => x.map(n => n.querySelector('.n').textContent)), ['Bargeld', 'Cashflow', 'Schuldenfrei'], 'Übersicht: drei Karten in Bereichsfarbe, Reihenfolge unverändert');
+  gleich(await ev(() => { const k = document.querySelector('#kopf'), r = k.getBoundingClientRect(); return [r.width, document.elementFromPoint(r.left - 6, r.top - 6) === k]; }), [30, true], 'Knopf oben: 30 px groß, 44 px Tippfläche');
+  await tab('fluss');
+  gleich(await ev(() => [document.querySelectorAll('#v-fluss path.b-bar').length > 0, document.querySelectorAll('#v-fluss rect.b-bar').length]), [true, 0], 'Jahresbalken als Pfad');
+  await tab('start');
   // Version 16: keine Symbole vor den Arten; die Art ist fett und größer als die Positionen darunter
   gleich(await page.$$eval('#v-start .ic', x => x.length), 0, 'Übersicht: keine Symbole vor den Arten');
   gleich(await ev(() => { const s = q => getComputedStyle(document.querySelector('#v-start ' + q)), g = s('.li.gr .n'), u = s('.li.unter .n'); return [g.fontWeight, parseFloat(g.fontSize) > parseFloat(u.fontSize), u.fontWeight]; }), ['700', true, '400'], 'Art fett und größer als die Position');

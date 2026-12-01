@@ -1649,7 +1649,7 @@ async function sichern() {
     /* iPhone: Teilen-Menü mit „In Dateien sichern“ (iCloud Drive); sonst als Download */
     if (navigator.canShare && navigator.canShare({ files: [datei] })) await navigator.share({ files: [datei], title: name });
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-  } catch (e) { if (e && e.name === 'AbortError') return; }
+  } catch (e) { if (!e || e.name !== 'AbortError') zeigeToast('Sicherung fehlgeschlagen', false); return; }   // nur was wirklich hinausging, gilt als gesichert
   D.sAm = Date.now(); D.offen = 0; speichern(false);
   if (B && B.t === 'e') blattEinst(B.seite);
   zeigeToast('Sicherung gespeichert', false);

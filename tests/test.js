@@ -593,6 +593,13 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await p3.setInputFiles('#datei', { name: 'alt.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'bilanz', daten: { kredite: { [aid]: { name: 'Auszug', rate: 100000, zins: 0, st: [{ d: '2026-08-31', v: 10000000 }] } } } })) });
   await p3.waitForTimeout(200);
   gleich(await p3.evaluate(id => [Bilanz.daten().kredite[id].st.length, ...JSON.parse(localStorage.getItem('bilanz.versionen')).slice(0, 2).map(x => JSON.parse(x.d).kredite[id].st.length)], aid), [1, 1, 2], 'Einlesen: der Stand davor bleibt als Kopie');
+  /* Sichern: Lehnt das Teilen-Menü ab (anderer Fehler als der Abbruch durch den Nutzer), gilt nichts als gesichert (bis Version 14: „Sicherung gespeichert“). */
+  await p3.evaluate(() => { navigator.canShare = () => true; navigator.share = () => Promise.reject(new DOMException('nicht erlaubt', 'NotAllowedError')); });
+  const sVor = await p3.evaluate(() => Bilanz.daten().sAm);
+  await p3.click('[data-tab="start"]'); await p3.click('#kopf'); await p3.click('#dlg [data-b="seite"][data-v="sich"]'); await p3.click('#dlg [data-b="sichern"]');
+  await p3.waitForTimeout(100);
+  gleich(await p3.evaluate(v => [document.querySelector('#toast-t').textContent, Bilanz.daten().sAm === v, document.querySelector('#dlg').textContent.includes('seitdem geändert') || document.querySelector('#dlg').textContent.includes('Noch nie gesichert')], sVor), ['Sicherung fehlgeschlagen', true, true], 'Teilen scheitert: Meldung, nichts gilt als gesichert');
+  await p3.click('#dlg [data-b="zu"]');
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

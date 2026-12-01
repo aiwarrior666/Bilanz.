@@ -78,7 +78,11 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   // Version 13 (Wunsch des Nutzers): Eigenkapitalquote, Veränderung seit dem Vormonat und Verlauf sind in der Vorgabe aus. Für die weiteren Prüfungen werden sie eingeschaltet.
   const kahl = await text('#v-start .hero');
   pruef(kahl.includes('525.000€') && !kahl.includes('Eigenkapital') && !kahl.includes('seit Ende') && !(await page.$('#v-start .g-line')), 'Vorgabe: Übersicht ohne Quote, Veränderung und Verlauf: ' + kahl);
-  await page.click('#kopf'); await page.click('#dlg [data-b="seite"][data-v="start"]'); for (const k of ['zEkq', 'zSeit', 'zLauf']) await page.click(`#dlg [data-k="${k}"]`); await page.click('#dlg [data-b="zu"]');
+  /* Version 18 (Wunsch des Nutzers): keine Prozente und keine Kredite/Eigenkapital unter den Arten, Cashflow nur als Summe des Monats, die Kredite in einer eigenen Karte vor den Zahlungen.
+     Kredite 200.000 + 100.000 = 300.000, aufgeklappt in der Vorgabe */
+  const kahlA = await text('#v-start');
+  pruef(!kahlA.includes('% des Vermögens') && !kahlA.includes('Eigenkapital') && kahlA.includes('CashflowNovember+7.700 €') && kahlA.includes('Kredite−300.000 €') && kahlA.includes('Darlehen Wohnung−200.000 €'), 'Vorgabe: Arten ohne Anteil und Eigenkapital, Cashflow nur die Summe, Kredite eigene Karte: ' + kahlA);
+  await page.click('#kopf'); await page.click('#dlg [data-b="seite"][data-v="start"]'); for (const k of ['zEkq', 'zSeit', 'zLauf', 'zAnt', 'zEk']) await page.click(`#dlg [data-k="${k}"]`); await page.click('#dlg [data-b="zu"]');
   pruef(!!(await page.$('#v-start .g-line')), 'Verlauf einschaltbar');
   const st = await text('#v-start');
   pruef(st.includes('525.000€'), 'Nettovermögen');
@@ -285,6 +289,16 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   // Rechnung allein: 10.000 am 15.1.2026 bis 15.3.2026, Rate 5.075,12, 12 % → 15.2.: Zinsen 10.000 × 1 % = 100,00, Tilgung 4.975,12, Rest 5.024,88; 15.3. (letzte): Zinsen 50,25, Tilgung = Rest
   gleich(await ev(() => { const k = { art: 'plan', summe: 1000000, ab: '2026-01-15', bis: '2026-03-15', rate: 507512, zins: 12 }; return [Bilanz.kTermine(k).map(x => [x.d, x.zins, x.tilg, x.rest]), Bilanz.kAm(k, '2026-02-14'), Bilanz.kAm(k, '2026-02-15'), Bilanz.kMonat(k, '2026-03').rate]; }),
     [[['2026-02-15', 10000, 497512, 502488], ['2026-03-15', 5025, 502488, 0]], 1000000, 502488, 507513], 'Plan mit Monatsrate: Zinsen, Tilgung und Rest je Termin, die letzte Rate nimmt den Rest');
+  /* Version 18, Rate alle 3 Monate (Wunsch des Nutzers): Stand 31.10.2026 = 100.000, Rate 3.000 im März, Juni, September, Dezember (q = 2), 4 %.
+     November: keine Rate. Dezember: Zinsen 100.000 × 4 % × 3 ÷ 12 = 1.000, Tilgung 2.000 → 98.000. Januar, Februar nichts; März: Zinsen 98.000 × 1 % = 980, Tilgung 2.020 → 95.980 */
+  gleich(await ev(() => { const k = { rate: 300000, zins: 4, rh: 3, q: 2, st: [{ d: '2026-10-31', v: 10000000 }] };
+    return [Bilanz.kMonat(k, '2026-11'), Bilanz.kMonat(k, '2026-12'), Bilanz.kMonat(k, '2027-01'), Bilanz.kMonat(k, '2027-03'), Bilanz.kAm(k, '2026-11-30', true), Bilanz.kAm(k, '2026-12-31', true), Bilanz.kAm(k, '2027-03-31', true)]; }),
+    [null, { rate: 300000, zins: 100000, tilg: 200000 }, null, { rate: 300000, zins: 98000, tilg: 202000 }, 10000000, 9800000, 9598000], 'Rate alle 3 Monate: Zinsen für drei Monate, nur in den gewählten Monaten');
+  /* Endfällig: Stand 31.10.2026 = 50.000, 3 %, Rückzahlung im Juni 2027. Jeden Monat Zinsen 50.000 × 3 % ÷ 12 = 125, keine Tilgung; im Juni 125 + 50.000.
+     Ab heute (15.11.) acht Monate November bis Juni: 8 × 125 = 1.000 Zinsen, schuldenfrei im Juni 2027 (7 Monate nach November) */
+  gleich(await ev(() => { const k = { rate: 0, zins: 3, endf: 1, ende: '2027-06', st: [{ d: '2026-10-31', v: 5000000 }] };
+    return [Bilanz.kMonat(k, '2026-11'), Bilanz.kMonat(k, '2027-06'), Bilanz.kMonat(k, '2027-07'), Bilanz.kAm(k, '2027-05-31', true), Bilanz.kAm(k, '2027-06-30', true), Bilanz.kPlan(k)]; }),
+    [{ rate: 12500, zins: 12500, tilg: 0 }, { rate: 5012500, zins: 12500, tilg: 5000000 }, null, 5000000, 0, { n: 7, z: 100000, ende: '2027-06' }], 'Endfällig: nur Zinsen, im Monat der Rückzahlung die ganze Restschuld');
   // Monatsende: Vom 31. bis zum letzten Tag eines kürzeren Monats ist ein voller Monat vergangen (bis Version 14 fehlte dann eine Rate).
   // Stand 31.1.2026 = 100.000, Rate 1.000, 0 %: 27.2. noch 100.000; 28.2. eine Rate → 99.000; 30.3. weiter 99.000; 31.3. zwei → 98.000; 30.4. drei → 97.000
   gleich(await ev(() => { const k = { rate: 100000, zins: 0, st: [{ d: '2026-01-31', v: 10000000 }] }; return ['2026-02-27', '2026-02-28', '2026-03-30', '2026-03-31', '2026-04-30'].map(d => Bilanz.kAm(k, d, true)); }), [10000000, 9900000, 9900000, 9800000, 9700000], 'Stand am 31.: am Ende eines kürzeren Monats ist die Rate abgezogen');
@@ -348,7 +362,13 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(za, [['2026-11', 325000, ['Praxiskredit', 'Darlehen Wohnung', 'Hausgeld']], ['2026-12', 2380000, ['Steuer', 'Plankredit', 'Praxiskredit', 'Darlehen Wohnung', 'Hausgeld']]], 'Zahlungen je Monat, das Größte zuerst');
   await tab('start');
   let sz = await text('#v-start');
-  pruef(sz.includes('Zahlungenbis April 2027') && sz.includes('Steuer 12.000 € · Plankredit 8.550 € · Praxiskredit 2.000 € · und 2 mehr23.800 €'), 'Zahlungen auf der Übersicht');
+  pruef(sz.includes('Zahlungenbis April 2027') && sz.includes('Dezember23.800 €') && !sz.includes('Steuer 12.000 €'), 'Zahlungen auf der Übersicht: je Monat nur die Summe');
+  // Version 18: ein Tipp auf den Monat klappt die Zahlungen auf, das Größte zuerst; ein Tipp auf eine Zahlung öffnet sie
+  await page.click('#v-start [data-fold="zahl-2026-12"]');
+  gleich(await page.$$eval('#v-start [data-fold="zahl-2026-12"] ~ .li.unter', x => x.map(n => n.textContent).filter(t => /Steuer|Plankredit|Hausgeld/.test(t))), ['Steuer12.000 €', 'Plankredit8.550 €', 'Hausgeld250 €'], 'Monat aufgeklappt: die einzelnen Zahlungen');
+  await page.click('#v-start .li.unter[data-a="posten"]:has-text("Hausgeld")');
+  gleich(await page.inputValue('#f-b'), '250', 'Tipp auf eine Zahlung öffnet sie');
+  await page.click('#dlg [data-b="zu"]'); await page.click('#v-start [data-fold="zahl-2026-12"]');
   pruef(sz.includes('Schulden') && sz.includes('Offene Verbindlichkeiten−12.000 €'), 'Verbindlichkeit auf der Übersicht');
   // Version 16: offene Verbindlichkeiten klappen auf wie eine Art; ein Tipp auf den Eintrag öffnet ihn; aufgeklappt bleibt gemerkt
   gleich(await page.$$eval('#v-start [data-a="verb"]', x => x.length), 0, 'Verbindlichkeiten in der Vorgabe zugeklappt');
@@ -360,8 +380,8 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.click('#dlg [data-b="zu"]');
   await page.click('#v-start [data-a="klapp"][data-k="verb"]');
   gleich(await page.$$eval('#v-start [data-a="verb"]', x => x.length), 0, 'Verbindlichkeiten wieder zugeklappt');
-  // ein Tipp auf den Monat zeigt ihn im Cashflow
-  await page.click('#v-start [data-a="zmon"][data-m="2026-12"]');
+  // Dezember im Cashflow
+  await tab('fluss'); await page.click('#v-fluss [data-a="mon"][data-d="1"]');
   const fd = await text('#v-fluss');
   pruef(fd.includes('Dezember 2026') && fd.includes('Verbindlichkeiten12.000 €') && fd.includes('nach Kosten, Zinsen, Tilgung und Fälligem') && fd.includes('am 31.12. · Zinsen 1.050 € · Tilgung 7.500 €'), 'Dezember im Cashflow');
   gleich(await ev(() => document.querySelector('#scroll').scrollWidth <= document.querySelector('#scroll').clientWidth), true, 'fünf Kacheln passen');
@@ -377,7 +397,9 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await ev(() => { const d = JSON.parse(localStorage.getItem('bilanz.v1')); d.verb.alt = { name: 'Alte Rechnung', b: 50000, d: '2026-09-20' }; localStorage.setItem('bilanz.v1', JSON.stringify(d)); });
   await page.reload();
   gleich(await ev(() => Bilanz.zahlungen(1).map(z => [z.m, z.S])), [['', 50000], ['2026-11', 625000]], 'frühere Monate unter Überfällig');
-  pruef((await text('#v-start')).includes('ÜberfälligAlte Rechnung 500 €'), 'Überfällig auf der Übersicht');
+  await page.click('#v-start [data-fold="zahl-alt"]');
+  pruef((await text('#v-start')).includes('Überfällig500 €Alte Rechnung500 €'), 'Überfällig auf der Übersicht, aufgeklappt mit dem Eintrag');
+  await page.click('#v-start [data-fold="zahl-alt"]');
   await tab('kred'); await page.click('#v-kred [data-a="verb"]:has-text("Handwerker")'); await page.click('#dlg [data-b="bezahlt"]');
   gleich(await ev(() => [Bilanz.nettoAm('2026-11-15'), Bilanz.fluss('2026-11').V, Bilanz.zahlungen(1)[1].S]), [vorN - 10500000 - 1200000 - 50000, 300000, 325000], 'bezahlt: keine Schuld mehr, bleibt im Cashflow des Monats');
   pruef((await text('#v-kred')).includes('Bezahlt1'), 'Bezahltes in der Klappzeile');
@@ -422,7 +444,11 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await page.$$eval('#v-start .li.gr .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
   /* Version 17 (Aussehen wie Track v171, Inhalt unverändert): Vermögen, Cashflow und Schuldenfrei je eine Karte mit dem Hauch ihrer Bereichsfarbe, in derselben Reihenfolge;
      der kleine Knopf oben (30 px) lässt sich weiter auf 44 px treffen; Jahresbalken als Pfad (oben rund, unten gerade) */
-  gleich(await page.$$eval('#v-start .card.hauch', x => x.map(n => n.querySelector('.n').textContent)), ['Bargeld', 'Cashflow', 'Schuldenfrei'], 'Übersicht: drei Karten in Bereichsfarbe, Reihenfolge unverändert');
+  gleich(await page.$$eval('#v-start .card.hauch', x => x.map(n => n.querySelector('.n').textContent)), ['Bargeld', 'Cashflow', 'Schuldenfrei', 'Kredite'], 'Übersicht: Karten in Bereichsfarbe, die Kredite vor den Zahlungen');
+  // Kredite zuklappen bleibt gemerkt
+  await page.click('#v-start [data-a="klapp"][data-k="kred"]'); await page.reload();
+  gleich([await page.$$eval('#v-start .li.unter[data-a="kredit"]', x => x.length), await ev(() => Bilanz.daten().e.kredZu)], [0, 1], 'Kredite zugeklappt, bleibt gemerkt');
+  await page.click('#v-start [data-a="klapp"][data-k="kred"]');
   gleich(await ev(() => { const k = document.querySelector('#kopf'), r = k.getBoundingClientRect(); return [r.width, document.elementFromPoint(r.left - 6, r.top - 6) === k]; }), [30, true], 'Knopf oben: 30 px groß, 44 px Tippfläche');
   await tab('fluss');
   gleich(await ev(() => [document.querySelectorAll('#v-fluss path.b-bar').length > 0, document.querySelectorAll('#v-fluss rect.b-bar').length]), [true, 0], 'Jahresbalken als Pfad');
@@ -431,7 +457,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await page.$$eval('#v-start .ic', x => x.length), 0, 'Übersicht: keine Symbole vor den Arten');
   gleich(await ev(() => { const s = q => getComputedStyle(document.querySelector('#v-start ' + q)), g = s('.li.gr .n'), u = s('.li.unter .n'); return [g.fontWeight, parseFloat(g.fontSize) > parseFloat(u.fontSize), u.fontWeight]; }), ['700', true, '400'], 'Art fett und größer als die Position');
   // Version 8: Bargeld und Konten stehen einzeln unter ihrer Art (seit Version 13 in der Reihenfolge des Eintragens); die Karte steht vor den Zahlungen
-  const unter = () => page.$$eval('#v-start .li.unter', x => x.map(n => n.textContent));
+  const unter = () => page.$$eval('#v-start .li.unter[data-a="wert"]', x => x.map(n => n.textContent));
   gleich(await unter(), ['Kasse2.000 €', 'Girokonto21.000 €', 'Tagesgeld5.100 €'], 'Übersicht: Bargeld und Konten einzeln, ohne Tippen');
   const sx = await text('#v-start');
   pruef(sx.indexOf('Girokonto21.000 €') > 0 && sx.indexOf('Girokonto21.000 €') < sx.indexOf('Zahlungenbis'), 'Konten stehen vor den Zahlungen');
@@ -445,12 +471,12 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich([await unter(), await ev(() => Bilanz.daten().e.auf)], [['Kasse2.000 €', 'ETF-Depot105.000 €'], ['Bargeld', 'Depot']], 'aufgeklappt bleibt gemerkt');
   await page.click('#v-start [data-a="klapp"][data-k="Depot"]'); await page.click('#v-start [data-a="klapp"][data-k="Konto"]');
   // Zahlungen einklappen: nur die Überschrift bleibt; gemerkt
-  gleich(await page.$$eval('#v-start [data-a="zmon"]', x => x.length), 3, 'Zahlungen offen (Zeitraum steht hier auf 3 Monaten)');
+  gleich(await page.$$eval('#v-start [data-fold^="zahl-2"]', x => x.length), 3, 'Zahlungen offen (Zeitraum steht hier auf 3 Monaten)');
   await page.click('#v-start [data-a="klapp"][data-k="zahl"]');
   await page.reload();
-  gleich([await page.$$eval('#v-start [data-a="zmon"]', x => x.length), (await text('#v-start')).includes('Zahlungenbis Januar 2027')], [0, true], 'Zahlungen eingeklappt, bleibt gemerkt');
+  gleich([await page.$$eval('#v-start [data-fold^="zahl-2"]', x => x.length), (await text('#v-start')).includes('Zahlungenbis Januar 2027')], [0, true], 'Zahlungen eingeklappt, bleibt gemerkt');
   await page.click('#v-start [data-a="klapp"][data-k="zahl"]');
-  gleich(await page.$$eval('#v-start [data-a="zmon"]', x => x.length), 3, 'Zahlungen wieder offen');
+  gleich(await page.$$eval('#v-start [data-fold^="zahl-2"]', x => x.length), 3, 'Zahlungen wieder offen');
   pruef(!(await ev(() => document.body.innerHTML)).includes('stapel'), 'keine farbigen Balken mehr');
   // heißt die einzige Position wie ihre Art, gibt es nichts aufzuklappen
   await page.click('#v-start .li.unter:has-text("Kasse")'); await page.fill('#f-name', 'Bargeld'); await speichern();
@@ -462,10 +488,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   const so = await text('#v-start');
   pruef(so.indexOf('Girokonto21.000 €') < so.indexOf('CashflowNovember') && so.indexOf('CashflowNovember') < so.indexOf('Zahlungenbis') && so.indexOf('Schuldenfrei') < so.indexOf('Zahlungenbis'), 'Cashflow steht vor den Zahlungen, die Zahlungen zuletzt');
   // weitere Schalter: Eigenkapitalquote, Anteil in Prozent, Kacheln in Cashflow und Krediten
-  pruef((await text('#v-start .hero')).includes('Eigenkapital ') && so.includes('% des Vermögens'), 'Quote (oben eingeschaltet) und Anteil (Vorgabe) stehen da');
-  await seite('start'); await page.click('#dlg [data-k="zEkq"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
+  pruef((await text('#v-start .hero')).includes('Eigenkapital ') && so.includes('% des Vermögens'), 'Quote und Anteil (oben eingeschaltet) stehen da');
+  await seite('start'); await page.click('#dlg [data-k="zEkq"]'); await page.click('#dlg [data-k="zAnt"]'); await zu();
   pruef(!(await text('#v-start .hero')).includes('Eigenkapital') && !(await text('#v-start')).includes('% des Vermögens'), 'Quote und Anteil abschaltbar');
-  await seite('start'); await page.click('#dlg [data-k="zEkq"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
+  await seite('start'); await page.click('#dlg [data-k="zEkq"]'); await page.click('#dlg [data-k="zAnt"]'); await zu();
   await tab('kred');
   pruef(!(await text('#v-kred')).includes('Raten im Monat'), 'Kredite: Kacheln in der Vorgabe aus');
   await tab('start'); await seite('kred'); await page.click('#dlg [data-k="kKach"]'); await zu(); await tab('kred');
@@ -603,7 +629,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await neuerPlan(), ['plan', '2026-11-01', '2026-12-01', 1010000, 12, true, 10000, 1000000, 1000000, 0], 'neuer Plan bleibt nach dem Neuladen');
   await p3.click('[data-tab="verm"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Zuletzt eingetragen'); await p3.click('#dlg [data-f="typ"][data-v="Konto"]'); await p3.fill('#f-v', '900.000'); await p3.click('#dlg [data-b="speichern"]');
   await p3.click('[data-tab="start"]');
-  const konten = await p3.$$eval('#v-start .li.unter', x => x.map(n => n.querySelector('.n').textContent));
+  const konten = await p3.$$eval('#v-start .li.unter[data-a="wert"]', x => x.map(n => n.querySelector('.n').textContent));
   pruef(konten[konten.length - 1] === 'Zuletzt eingetragen' && konten.length > 2, 'Reihenfolge wie eingetragen: das neue, größte Konto steht zuletzt: ' + konten.join(', '));
   /* Version 15: Im Blatt eines Kredits ist „Stand vom“ mit heute vorbelegt (bis Version 14 mit dem Datum des alten Stands: Ein neuer Betrag ersetzte ihn dann).
      Auszug: 100.000 am 31.8.2026, Rate 1.000, ohne Zinsen. Am 15.11. kommt 98.000 vom Auszug dazu → zwei Stände, Restschuld heute 98.000 (vorher: ein Stand, 96.000).
@@ -650,6 +676,19 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await p3.click('[data-tab="verm"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Passt nicht mehr'); await p3.fill('#f-v', '1'); await p3.click('#dlg [data-b="speichern"]');
   await p3.waitForTimeout(100);
   gleich(await p3.textContent('#toast-t'), 'Speichern fehlgeschlagen', 'Speicher voll: Fehler wird gemeldet');
+  /* Version 18: im Blatt „Alle 3 Monate“ mit den Monaten wählen; „Endfällig“ ohne Monat der Rückzahlung wird gemeldet, mit Monat gespeichert */
+  const p4 = await fenster(false), c4 = (f, v) => p4.click(`#dlg [data-f="${f}"][data-v="${v}"]`);
+  await p4.click('[data-tab="kred"]'); await p4.click('#kopf');
+  await p4.fill('#f-name', 'Quartal'); await p4.fill('#f-v', '100000'); await c4('rh', '3'); await c4('q', '0'); await p4.fill('#f-rate', '3000'); await p4.fill('#f-zins', '4'); await p4.click('#dlg [data-b="speichern"]');
+  await p4.click('[data-tab="kred"] '); await p4.click('#kopf');
+  await p4.fill('#f-name', 'Endfällig'); await p4.fill('#f-v', '50000'); await c4('endf', '1'); await p4.fill('#f-zins', '3'); await p4.click('#dlg [data-b="speichern"]');
+  const err4 = await p4.textContent('#dlg .err');
+  await p4.fill('#f-ende', '2027-06'); await p4.click('#dlg [data-b="speichern"]');
+  gleich([err4, await p4.evaluate(() => Object.values(Bilanz.daten().kredite).filter(k => ['Quartal', 'Endfällig'].includes(k.name)).map(k => [k.name, k.rate, k.rh || 1, k.q ?? null, k.endf || 0, k.ende || null]))],
+    ['Bitte den Monat der Rückzahlung eintragen.', [['Quartal', 300000, 3, 0, 0, null], ['Endfällig', 0, 1, null, 1, '2027-06']]], 'Blatt: Rate alle 3 Monate und endfällig');
+  const kv4 = await p4.textContent('#v-kred');
+  pruef(kv4.includes('Rate alle 3 Monate') && kv4.includes('nächste im Januar: 1.000 € Zinsen · 2.000 € Tilgung') && kv4.includes('Zinsen im Monat') && kv4.includes('Rückzahlung 50.000 € · noch 875 € Zinsen bis dahin'), 'Kredite: Rate alle 3 Monate und endfällig: ' + kv4);
+  await p4.context().close();
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

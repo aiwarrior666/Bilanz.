@@ -338,6 +338,8 @@ dialog::backdrop{background:rgba(3,5,12,.5)}
 /* Der Auftritt eines Bereichs steht im Script (auftritt()). Blätter federn herein (Keyframes sheet weiter oben), das Zeichen des gewählten Bereichs springt kurz auf, das Licht leuchtet beim Wechsel auf. */
 @keyframes ambPuls{from{--amb-k:var(--amb-hoch)}}
 body.puls:not(.ohne-licht){animation:ambPuls 1.1s var(--aus)}
+/* Linse wird gezogen: Sie folgt dem Finger ohne Verzögerung und ist dabei etwas größer */
+.tabs-in.zieht::before{transition:none;transform:translateX(calc(var(--i,0) * (100% + 2px))) scale(1.07,1.12)}
 @keyframes tabAuf{from{transform:scale(.72)}}
 .tab[aria-current="page"] svg{animation:tabAuf .42s var(--feder)}
 .sw::after{transition:transform .3s var(--feder)}
@@ -1024,6 +1026,30 @@ function zaehl(n) {
     if (k < 1 && n.isConnected) requestAnimationFrame(schritt); };
   requestAnimationFrame(schritt);
 }
+
+/* Linse ziehen (Entwurf „Aurora“, wie die Leiste in iOS 26): Finger auf die Leiste legen und seitlich ziehen, die Linse folgt dem Finger; beim Loslassen öffnet der Bereich unter ihr
+   (über denselben Weg wie ein Tipp). Ein Tipp ohne Zug bleibt ein Tipp. Verlässt der Finger die Leiste weit nach oben oder bricht die Berührung ab, gleitet die Linse zurück. */
+(function () {
+  const box = $('#tabs'); let z = null;
+  const tabs = () => [...box.querySelectorAll('.tab')].filter(b => !b.hidden);
+  const platz = x => { const r = box.getBoundingClientRect(), n = tabs().length; return Math.max(0, Math.min(n - 1, (x - r.left - 5) / ((r.width - 8) / n) - 0.5)); };
+  box.addEventListener('touchstart', e => { z = e.touches.length === 1 ? { x: e.touches[0].clientX, an: false, weg: false, i: box.style.getPropertyValue('--i') } : null; }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (!z) return;
+    const t = e.touches[0];
+    if (!z.an) { if (Math.abs(t.clientX - z.x) < 8) return; z.an = true; box.classList.add('zieht'); }
+    if (e.cancelable) e.preventDefault();
+    z.weg = t.clientY < box.getBoundingClientRect().top - 60;
+    box.style.setProperty('--i', platz(t.clientX));
+  }, { passive: false });
+  const ende = e => {
+    const a = z; z = null; if (!a || !a.an) return;
+    const ziel = e.type === 'touchend' && !a.weg ? tabs()[Math.round(platz(e.changedTouches[0].clientX))] : null;
+    box.classList.remove('zieht'); box.style.setProperty('--i', a.i);
+    if (ziel) ziel.click();
+  };
+  box.addEventListener('touchend', ende); box.addEventListener('touchcancel', ende);
+})();
 
 /* ---------- Blätter ---------- */
 const dlg = $('#dlg');

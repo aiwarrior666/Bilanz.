@@ -482,6 +482,19 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await blattOffen(), true, 'aus dem Inhalt gezogen: Blatt bleibt offen');
   await zieh('#dlg .griff', 200);
   gleich(await blattOffen(), false, 'Griff 200 px gezogen: Blatt geht zu');
+  // Linse in der Leiste ziehen (Entwurf „Aurora“): Bei 320 px ist die Leiste 320 − 28 = 292 px breit, vier Bereiche zu je (292 − 8) ÷ 4 = 71 px; Übersicht liegt um x = 54, Vermögen um 196.
+  // Vom ersten zum dritten Bereich gezogen öffnet Vermögen; ein Zug nach oben aus der Leiste hinaus (mehr als 60 px) wechselt nichts.
+  const ziehQuer = async (x0, y0, x1, y1) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+    for (let i = 1; i <= 5; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 5, y: y0 + (y1 - y0) * i / 5 }] }); await page.waitForTimeout(20); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(80);
+  };
+  await tab('start');
+  const yLeiste = await page.evaluate(() => { const r = document.querySelector('#tabs').getBoundingClientRect(); return r.top + r.height / 2; });
+  await ziehQuer(54, yLeiste, 196, yLeiste);
+  gleich(await page.evaluate(() => [document.body.dataset.v, document.querySelector('#tabs').style.getPropertyValue('--i')]), ['verm', '2'], 'Linse von Übersicht nach Vermögen gezogen');
+  await ziehQuer(196, yLeiste, 54, yLeiste - 150);
+  gleich(await page.evaluate(() => document.body.dataset.v), 'verm', 'Linse nach oben aus der Leiste gezogen: nichts wechselt');
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');
   process.exit(fehler.length ? 1 : 0);

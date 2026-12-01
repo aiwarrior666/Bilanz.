@@ -87,6 +87,8 @@ body.ohne-licht{--amb-k:0%}   /* Licht hinter der Seite aus */
 body[data-v="fluss"]{--amb-c:var(--c-fluss);--amb-c2:var(--c2-fluss)}
 body[data-v="verm"]{--amb-c:var(--c-verm);--amb-c2:var(--c2-verm)}
 body[data-v="kred"]{--amb-c:var(--c-kred);--amb-c2:var(--c2-kred)}
+/* Das Licht zeigt die Lage: Steht die große Zahl des offenen Bereichs im Minus (.big.neg), wird das zweite Licht rot */
+body:has(.view:not([hidden]) .big.neg){--amb-c2:var(--danger)}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--at);outline-offset:2px}

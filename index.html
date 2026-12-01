@@ -647,7 +647,9 @@ function kPlan(k) {
   if (!k.rate || k.rate <= Math.round(B * r)) return null;
   let n = 0, z = 0;
   while (B > 0 && n < 1200) { const zi = Math.round(B * r); z += zi; B = B + zi - k.rate; n++; }
-  return { n, z, ende: mPlus(monat(), n) };
+  /* die nächste Rate fällt am Monatstag des letzten Stands an (wie in kAm und im Cashflow), also oft noch in diesem Monat; die letzte n Raten nach den schon abgezogenen */
+  const s = k.st.filter(x => x.d <= heute()).pop(), ende = monat(tagPlus(s.d, monateZw(s.d, heute()) + n));
+  return { n: mIdx(ende) - mIdx(monat()), z, ende };
 }
 function wAm(w, d) { let s = null; for (const x of w.st) if (x.d <= d) s = x; return s ? s.v : null; }
 const summe = a => a.reduce((s, x) => s + x, 0);

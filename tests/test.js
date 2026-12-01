@@ -88,8 +88,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef(st.includes('Kredite 100.000 € · Eigenkapital 300.000 €'), 'Praxis mit Eigenkapital');
   pruef(st.includes('Depots & ETF') && st.includes('13 % des Vermögens'), 'Depots: 105/825 = 12,7 %');
   pruef(st.includes('+7.700 €'), 'Cashflow auf der Übersicht');
-  pruef(st.includes('Jan 2050'), 'Schuldenfrei: Wohnung ln 2 / ln(1,0025) = 277,6 → 278 Monate');
-  gleich((await ev(() => Bilanz.kPlan(Object.values(Bilanz.daten().kredite).find(k => k.rate === 100000)))).n, 278, 'Monate Wohnung');
+  // Wohnung: ln 2 / ln(1,0025) = 277,6 → 278 Raten. Stand vom 31.10., die erste dieser Raten fällt am 30.11.2026 an, die letzte also im Dezember 2049 = 277 Monate nach November 2026
+  // (bis Version 14 zählte die erste Rate erst im Folgemonat: Januar 2050, einen Monat später als die letzte Rate im Cashflow)
+  pruef(st.includes('Dez 2049'), 'Schuldenfrei: Wohnung 278 Raten ab 30.11.2026 → Dezember 2049');
+  gleich(await ev(() => { const k = Object.values(Bilanz.daten().kredite).find(k => k.rate === 100000), p = Bilanz.kPlan(k); return [p.n, p.ende, !!Bilanz.kMonat(k, '2049-12'), Bilanz.kMonat(k, '2050-01')]; }), [277, '2049-12', true, null], 'Monate Wohnung; die letzte Rate im Cashflow liegt im selben Monat');
   pruef(!st.includes('Weitere Kredite'), 'alle Kredite zugeordnet');
 
   // Vermögen: Eigenkapital an der Position, Veränderung beim ETF

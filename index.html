@@ -337,7 +337,9 @@ dialog::backdrop{background:rgba(3,5,12,.5)}
 /* ---------- Entwurf „Aurora“: Bewegung ---------- */
 /* Der Auftritt eines Bereichs steht im Script (auftritt()). Blätter federn herein (Keyframes sheet weiter oben), das Zeichen des gewählten Bereichs springt kurz auf, das Licht leuchtet beim Wechsel auf. */
 @keyframes ambPuls{from{--amb-k:var(--amb-hoch)}}
+@keyframes ambPuls2{from{--amb-k:var(--amb-hoch)}}
 body.puls:not(.ohne-licht){animation:ambPuls 1.1s var(--aus)}
+body.puls2:not(.ohne-licht){animation:ambPuls2 1.1s var(--aus)}
 /* Linse wird gezogen: Sie folgt dem Finger ohne Verzögerung und ist dabei etwas größer */
 .tabs-in.zieht::before{transition:none;transform:translateX(calc(var(--i,0) * (100% + 2px))) scale(1.07,1.12)}
 @keyframes tabAuf{from{transform:scale(.72)}}
@@ -351,7 +353,7 @@ button{transition:transform .12s ease,opacity .15s ease}
 @supports (animation-timeline:view()){.view>*{animation:rein linear both;animation-timeline:view();animation-range:entry 0 entry 70px}}
 @keyframes schweb{50%{transform:translateY(-5px)}}
 .empty .e-ic{animation:schweb 4.5s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,body.puls,.tab[aria-current="page"] svg,.view>*,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
+@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,body.puls,body.puls2,.tab[aria-current="page"] svg,.view>*,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
 </style>
 </head>
 <body data-v="start">
@@ -1011,7 +1013,7 @@ function auftritt(el, dir) {
   el.querySelectorAll('.g-line').forEach(p => { const L = p.getTotalLength(); if (L) p.animate([{ strokeDasharray: L, strokeDashoffset: L }, { strokeDasharray: L, strokeDashoffset: 0 }], { duration: 950, delay: 140, easing: aus, fill: 'backwards' }); });
   el.querySelectorAll('.g-area, .g-glow, .g-end').forEach(p => p.animate([{ opacity: 0 }, {}], { duration: 520, delay: 520, easing: 'ease-out', fill: 'backwards' }));
   el.querySelectorAll('.b-bar').forEach((p, i) => p.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 520, delay: 120 + i * 24, easing: aus, fill: 'backwards' }));
-  document.body.classList.remove('puls'); void document.body.offsetWidth; document.body.classList.add('puls');
+  { const k = document.body.classList, a = k.contains('puls'); k.toggle('puls', !a); k.toggle('puls2', a); }   // zwei gleiche Animationen im Wechsel: startet neu, ohne dass die Seite dafür sofort neu vermessen werden muss
   el.querySelectorAll('.big').forEach(zaehl);
 }
 /* Große Zahl zählt in 0,6 s von 70 % auf ihren Wert (nur die Ziffern vor dem €-Zeichen, Punkt je Tausend); am Ende steht wieder genau der Text von vorher. */

@@ -9,7 +9,7 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 - Nach jedem Arbeitsschritt committen und nach `main` pushen (Veröffentlichen ist erlaubt, auch wenn die Sitzung einen eigenen Zweig vorgibt: dann beide); `main` ist die Webseite.
 - Vor neuen Funktionen eher fragen.
 
-## Was die App ist (Stand: Version 10, 30.11.2026)
+## Was die App ist (Stand: Version 11, 01.12.2026)
 - Gewünscht: „große Gesamtübersicht Vermögen und Cashflow“, eine Finanzübersicht mit den großen kommenden Zahlungsströmen, **nicht** die Wirtschaftlichkeit der Investments (Rendite deshalb in der Vorgabe aus). Vermögen aus Immobilien, Praxis, Depots/ETF, Konten gegen die Kredite; Cashflow: Einnahmen (Mieten, Praxis) gegen laufende Kosten der Objekte, Zinsen und Tilgung. **Keine Lebenshaltungskosten, keine kleinen Ausgaben** (bewusst entfernt in Version 2: nicht wieder einbauen). Kosten gibt es nur mit Objekt (Hausgeld, Grundsteuer, Instandhaltung, Versicherung).
 - Grundsatz (Wunsch des Nutzers, 30.11.2026): eine große Zahl, dann gleich die Auflistung. Keine zusammenfassenden Kacheln dazwischen, nichts Komplexes; was nicht jeder braucht, ist in der Vorgabe aus und in den Einstellungen einschaltbar. Neue Teile immer mit Schalter.
 - Übersicht von oben nach unten: Hinweise, Nettovermögen (mit Eigenkapitalquote), Verlauf, Vermögen nach Art (aufklappbar), Cashflow und Schuldenfrei, **zuletzt** die Zahlungen. Kacheln „Vermögen/Schulden“ (`zSummen`) und „Sofort verfügbar“ (`zSofort`, im Vermögen `vSofort`) sowie die Kacheln im Bereich Kredite (`kKach`) sind in der Vorgabe aus; im Cashflow an (`fKach`).
@@ -36,10 +36,10 @@ Nebenprojekt des Nutzers: Finanzübersicht für ein Familienmitglied (selbststä
 - Rechnen: Restschuld an einem Tag = letzter Stand davor, je voller Monat Zinsen dazu und Rate ab (`kAm`); Rate zählt im Cashflow ab dem Monat des ersten Stands (`kMonat`); `kPlan` schuldenfrei ab heute. Verlauf und „seit Ende Vormonat“ erst, wenn alle Positionen des Bereichs einen Stand haben (`ersterStand`).
 - Prozent aus Cent rechnen; Nutzertexte immer durch `esc()`; Fokus ins erste Feld sofort setzen (sonst keine Tastatur am iPhone). Datums- und Monatsfelder, die leer sein können, immer mit `datum()` bauen: Das iPhone zeigt in einem leeren Datumsfeld nichts, es wird übersehen (so passiert bei „Aufgenommen am“); `datum()` legt einen Hinweis („Datum wählen“) hinein. Ein Blatt nie neu zeichnen, während ein Datumsfeld bedient wird (der Wähler am iPhone meldet jede Bewegung und ginge zu): nur Texte erneuern, wie `planVorschau` in `#k-vor`. Ziehen (Reihenfolge): mit Zeiger-Ereignissen am Griff (`touch-action:none`), bewegt wird die Nachbarzeile, nie die gezogene.
 
-## Design (wie Track.)
-- Schwarz trägt, neutrales Grau gliedert, ein Akzentblau für Aktionen; Grün besser, Rot schlechter (bei Krediten ist fallen gut). Licht hinter der Seite in der Farbe des Bereichs.
-- Flächen `--surface` mit `--rand` (Karte) bzw. `--rand-s` (Bedienteil), keine eigenen Schatten; Karten 20 px, Blätter 32 px rund, schwebend aus Glas mit Griff; Leiste unten als Glas-Kapsel mit gleitender Linse.
-- Kompakt: Text 14, Listen 13,5, Nebentext 12, Titel 28, große Zahl 34; Eingabefelder 16 px (sonst zoomt iOS). Tippflächen ab 40 px. Hell, dunkel und 320 px Breite müssen gehen.
+## Design (immer identisch mit Track.)
+- Aarons Wort (01.12.2026): Das Design ist immer dasselbe wie in Track.; nur Inhalt und Funktionen richten sich nach dem Nutzer dieser App. Ändert sich das Design in Track., zieht Bilanz. im selben Zug nach; hier wird nichts am Aussehen allein entschieden. Was Aaron gefällt, der Verlauf und der Stand stehen im Repo Track., `BEREICHE.md`, „Design im Einzelnen“ (kein Regelwerk, frei entwerfen in seine Richtung).
+- Stand seit Version 11: „Aurora“ (Nachtblau, bläuliches Glas, zwei Lichter je Bereich in dessen Farbe, Titelschrift Outfit eingebettet, Leiste als Glas-Kapsel mit Linse; große Zahl zählt, Teile steigen beim Wechsel auf, Monat wechseln durch Wischen, Blatt am Griff zuziehen). Grün besser, Rot schlechter (bei Krediten ist fallen gut).
+- Technik bleibt fest: Farben über CSS-Variablen, Eingabefelder 16 px (sonst zoomt iOS), Tippflächen ab 44 px, hell, dunkel und 320 px Breite, „Bewegung reduzieren“.
 - Verläufe als Klappzeile mit Anzahl; jede Angabe nur einmal je Ansicht.
 - Keine Schmuck-Grafik: Die farbigen Anteilsbalken (Vermögen nach Art) sind seit Version 8 entfernt, sie sagten dem Nutzer nichts. Grafik nur, wenn sie eine Frage beantwortet (Verlauf, Cashflow je Monat).
 

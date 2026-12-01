@@ -465,6 +465,23 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
     gleich(await ev(() => { const d = document.querySelector('#dlg'); return d.scrollWidth <= d.clientWidth; }), true, '320 px Einstellungen ' + k);
     await page.click('#dlg [data-b="zu"]');
   }
+  // Blatt am Griff nach unten wegziehen (Entwurf „Aurora“). Es schließt ab 140 px Weg oder 30 % der Höhe des Blatts (das kleinere Maß), sonst federt es zurück;
+  // gezogen wird langsam, damit nur der Weg zählt (Schwung ab 0,6 px je ms). Aus dem Inhalt heraus zieht nichts: 20 px am Griff bleibt offen, 200 px im Inhalt bleibt offen, 200 px am Griff schließt.
+  const cdp = await page.context().newCDPSession(page);
+  const zieh = async (sel, weg) => {
+    const b = await page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b[0], y: b[1] }] });
+    for (let i = 1; i <= 4; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: b[0], y: b[1] + weg * i / 4 }] }); await page.waitForTimeout(90); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(120);
+  };
+  const blattOffen = () => page.evaluate(() => document.querySelector('#dlg').open);
+  await tab('start'); await page.click('#kopf');
+  await zieh('#dlg .griff', 20);
+  gleich([await blattOffen(), await page.evaluate(() => document.querySelector('#dlg').style.transform)], [true, ''], 'Griff 20 px gezogen: Blatt bleibt offen und steht wieder an seinem Platz');
+  await zieh('#dlg .li', 200);
+  gleich(await blattOffen(), true, 'aus dem Inhalt gezogen: Blatt bleibt offen');
+  await zieh('#dlg .griff', 200);
+  gleich(await blattOffen(), false, 'Griff 200 px gezogen: Blatt geht zu');
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');
   process.exit(fehler.length ? 1 : 0);

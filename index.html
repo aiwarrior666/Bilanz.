@@ -49,7 +49,7 @@
     --rand-s:inset 0 0 0 .68px rgba(190,200,255,.085),inset 0 1px 0 rgba(255,255,255,.05);
     --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#7C3AED; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
     --c-start:#3B82F6; --c2-start:#8B5CF6; --c-fluss:#FB923C; --c2-fluss:#FBBF24; --c-verm:#34D399; --c2-verm:#22D3EE; --c-kred:#C084FC; --c2-kred:#F472B6;
-    --amb-k:36%; --amb-hoch:58%; --ic-ink:#0B1220; --num-k:52%;
+    --amb-k:42%; --amb-hoch:64%; --ic-ink:#0B1220; --num-k:52%;
     color-scheme:dark;
   }
   :root:not([data-theme="hell"]) dialog{--surface:rgba(150,165,255,.085);--fill:rgba(150,165,255,.15);--sel:rgba(150,165,255,.22);--cut:#1B2036}
@@ -67,7 +67,7 @@
     --rand-s:inset 0 0 0 .68px rgba(190,200,255,.085),inset 0 1px 0 rgba(255,255,255,.05);
     --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#7C3AED; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
     --c-start:#3B82F6; --c2-start:#8B5CF6; --c-fluss:#FB923C; --c2-fluss:#FBBF24; --c-verm:#34D399; --c2-verm:#22D3EE; --c-kred:#C084FC; --c2-kred:#F472B6;
-    --amb-k:36%; --amb-hoch:58%; --ic-ink:#0B1220; --num-k:52%;
+    --amb-k:42%; --amb-hoch:64%; --ic-ink:#0B1220; --num-k:52%;
     color-scheme:dark;
 }
 :root[data-theme="dunkel"] dialog{--surface:rgba(150,165,255,.085);--fill:rgba(150,165,255,.15);--sel:rgba(150,165,255,.22);--cut:#1B2036}
@@ -81,7 +81,7 @@ html,body{height:100%}
 @property --amb-c2{syntax:'<color>';inherits:true;initial-value:#7C3AED}
 @property --amb-k{syntax:'<percentage>';inherits:true;initial-value:0%}
 /* Aurora: links oben das Licht in der Farbe des Bereichs, rechts oben ein zweites in seiner zweiten Farbe; beim Wechsel gehen sie weich ineinander über */
-body{--amb-c:var(--accent);--amb-c2:var(--accent2);--amb:radial-gradient(120vw 430px at 12% -170px,color-mix(in srgb,var(--amb-c) var(--amb-k),transparent),transparent 70%),radial-gradient(110vw 360px at 108% -130px,color-mix(in srgb,var(--amb-c2) calc(var(--amb-k) * .8),transparent),transparent 68%);transition:--amb-c .7s ease,--amb-c2 .7s ease;
+body{--amb-c:var(--accent);--amb-c2:var(--accent2);--amb:radial-gradient(130vw 540px at 8% -190px,color-mix(in srgb,var(--amb-c) var(--amb-k),transparent),transparent 70%),radial-gradient(120vw 460px at 112% -150px,color-mix(in srgb,var(--amb-c2) calc(var(--amb-k) * .85),transparent),transparent 68%);transition:--amb-c .7s ease,--amb-c2 .7s ease;
   margin:0;display:flex;flex-direction:column;overflow:hidden;background:var(--amb),var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior-y:none}
 body.ohne-licht{--amb-k:0%}   /* Licht hinter der Seite aus */
 body[data-v="fluss"]{--amb-c:var(--c-fluss);--amb-c2:var(--c2-fluss)}
@@ -237,7 +237,8 @@ dialog.zu{animation:sheetZu .15s ease-in both}
 @keyframes sheetZu{to{transform:translateY(60px);opacity:0}}
 @media (min-width:560px){dialog{margin:auto}}
 .sh{display:flex;flex-direction:column;gap:14px;padding:8px 16px 0}
-.griff{width:36px;height:5px;border-radius:3px;background:var(--mid);opacity:.5;margin:0 auto 2px}
+.griff{position:relative;width:36px;height:5px;border-radius:3px;background:var(--mid);opacity:.5;margin:0 auto 2px}
+.griff::after{content:"";position:absolute;inset:-12px -60px -14px}   /* Fläche zum Greifen */
 .sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sh-head h2{margin:0;font-family:var(--display);font-size:18px;letter-spacing:-.02em}
 .x{width:36px;height:36px;border-radius:50%;border:0;background:var(--fill);box-shadow:var(--rand-s);display:grid;place-items:center;color:var(--muted)}
@@ -319,6 +320,8 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 dialog{box-shadow:var(--rand),0 30px 80px -24px rgba(0,0,0,.8)}
 dialog::backdrop{background:rgba(3,5,12,.5)}
 .gruppe,.fld>span{letter-spacing:.03em}
+.empty .e-ic{background:linear-gradient(135deg,var(--amb-c),var(--amb-c2));color:var(--ic-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 44px -6px color-mix(in srgb,var(--amb-c) 70%,transparent)}
+.primary:active{filter:brightness(1.12)}
 /* ---------- Entwurf „Aurora“: Tippflächen (mindestens 44 × 44 px, wo nötig über eine unsichtbare Fläche) ---------- */
 .x,.weg,.chip,.seg2 button,.toast button,.hinweis button{position:relative}
 .x::after{content:"";position:absolute;inset:-4px}
@@ -1042,6 +1045,24 @@ function schliesse() {
 dlg.addEventListener('close', () => { B = null; });
 dlg.addEventListener('cancel', e => { e.preventDefault(); schliesse(); });
 dlg.addEventListener('click', e => { if (e.target === dlg) schliesse(); });
+/* Blatt am Griff nach unten wegziehen (Entwurf „Aurora“): Der Griff tut, was er zeigt. Nur vom Griff und vom Kopf des Blatts aus, nie aus den Feldern heraus
+   (dort scrollt das Blatt, und ein Monatsabschluss voller Zahlen soll nicht aus Versehen zugehen). Losgelassen nach genug Weg oder Schwung schließt es wie ein Tipp neben das Blatt, sonst federt es zurück. */
+(function () {
+  let y0 = 0, t0 = 0, dy = 0, an = false;
+  dlg.addEventListener('touchstart', e => { an = e.touches.length === 1 && !!e.target.closest('.griff, .sh-head') && !e.target.closest('button'); if (an) { y0 = e.touches[0].clientY; t0 = e.timeStamp; dy = 0; } }, { passive: true });
+  dlg.addEventListener('touchmove', e => {
+    if (!an) return;
+    dy = Math.max(0, e.touches[0].clientY - y0); if (e.cancelable) e.preventDefault();
+    dlg.style.animation = 'none'; dlg.style.transition = 'none'; dlg.style.transform = 'translateY(' + dy + 'px)';
+  }, { passive: false });
+  const ende = e => {
+    if (!an) return; an = false;
+    const zu = e.type === 'touchend' && (dy > Math.min(140, dlg.offsetHeight * 0.3) || (dy > 30 && dy / Math.max(1, e.timeStamp - t0) > 0.6)), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
+    dlg.style.transition = 'transform ' + ms + 'ms cubic-bezier(.3,1.2,.45,1)'; dlg.style.transform = zu ? 'translateY(110%)' : '';
+    setTimeout(() => { if (zu && dlg.open) dlg.close(); dlg.style.transition = dlg.style.transform = dlg.style.animation = ''; }, ms);
+  };
+  dlg.addEventListener('touchend', ende); dlg.addEventListener('touchcancel', ende);
+})();
 const kopfB = t => `<div class="sh-head"><h2>${t}</h2><button class="x" type="button" data-b="zu" aria-label="Schließen">${ICON.x}</button></div>`;
 const chips = (feld, liste, wahl, nm = x => x) => `<div class="chips">${liste.map(x => `<button type="button" class="chip" data-b="wahl" data-f="${feld}" data-v="${esc(x)}" aria-pressed="${String(x) === String(wahl)}">${esc(nm(x))}</button>`).join('')}</div>`;
 const fehler = t => { const e = dlg.querySelector('.err'); if (e) e.textContent = t; };

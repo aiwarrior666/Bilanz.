@@ -300,6 +300,8 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 .big{font-size:clamp(40px,11.8vw,46px);letter-spacing:-.04em;line-height:1.08;background:linear-gradient(172deg,currentColor 34%,color-mix(in srgb,currentColor var(--num-k),var(--amb-c2)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .big small{-webkit-text-fill-color:var(--muted)}
 .big.neg{background:none;-webkit-text-fill-color:currentColor}   /* ein Minus bleibt eindeutig rot, ohne Tönung */
+/* Outfit setzt das Leerzeichen schmal: zwischen Zahl und Einheit etwas Luft */
+.fig b,.big,input.gross{word-spacing:.12em}
 .sec{font-family:var(--display);font-size:16px;letter-spacing:-.02em}
 .sec span,.sec .plus{font-family:var(--body);letter-spacing:0}
 .card{border-radius:24px}

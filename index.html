@@ -22,7 +22,7 @@
   --rand:inset 0 0 0 .5px rgba(15,23,42,.09),inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.04),0 10px 24px -14px rgba(15,23,42,.16); --rand-s:inset 0 0 0 .5px rgba(15,23,42,.09),inset 0 1px 0 rgba(255,255,255,.9);
   --sheet:rgba(240,243,250,.86); --sheet-fest:#E2E6F0; --surface:#FFFFFF; --fill:#E6EAF3; --sel:#DDE2EE;
   --ink:#0B1220; --muted:#566079; --line:rgba(15,23,42,.1); --mid:#5E6881;
-  --accent:#2563EB; --at:#1D4ED8; --accent-deep:#1D4ED8; --accent2:#7C3AED;
+  --accent:#2563EB; --at:#1D4ED8; --accent-deep:#1D4ED8; --accent2:#4F46E5; --glut:#EA580C;
   --good:#047857; --danger:#C8001A; --warn:#C2410C; --cut:#FFFFFF;
   /* je Bereich zwei Farben: das Licht hinter der Seite, das Symbol, die Linse in der Leiste */
   --c-start:#2563EB; --c2-start:#7C3AED; --c-fluss:#EA580C; --c2-fluss:#E11D48; --c-verm:#047857; --c2-verm:#0891B2; --c-kred:#9333EA; --c2-kred:#EC4899;
@@ -35,9 +35,9 @@
 }
 /* Akzentfarbe (Einstellungen → Darstellung); ohne Wahl Blau. --accent2 ist das Ende des Verlaufs. */
 :root[data-akz="gruen"]{--accent:#047857;--at:#047857;--accent-deep:#065F46;--accent2:#0E7490}
-:root[data-akz="indigo"]{--accent:#4F46E5;--at:#4338CA;--accent-deep:#4338CA;--accent2:#9333EA}
+:root[data-akz="indigo"]{--accent:#4F46E5;--at:#4338CA;--accent-deep:#4338CA;--accent2:#7C3AED}
 :root[data-akz="orange"]{--accent:#EA580C;--at:#C2410C;--accent-deep:#C2410C;--accent2:#BE123C}
-:root[data-akz="graphit"]{--accent:#52525B;--at:#3F3F46;--accent-deep:#3F3F46;--accent2:#27272A}
+:root[data-akz="graphit"]{--accent:#52525B;--at:#3F3F46;--accent-deep:#3F3F46;--accent2:#27272A;--glut:#71717A}
 /* Dunkel: vom System oder fest gewählt (Einstellungen → Darstellung, data-theme) */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="hell"]){
@@ -47,16 +47,16 @@
     /* Kante: eine feine Linie rundum und ein heller Strich oben */
     --rand:inset 0 0 0 .68px rgba(190,200,255,.1),inset 0 1px 0 rgba(255,255,255,.1);
     --rand-s:inset 0 0 0 .68px rgba(190,200,255,.085),inset 0 1px 0 rgba(255,255,255,.05);
-    --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#7C3AED; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
+    --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#4F46E5; --glut:#F97316; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
     --c-start:#3B82F6; --c2-start:#8B5CF6; --c-fluss:#FB923C; --c2-fluss:#FBBF24; --c-verm:#34D399; --c2-verm:#22D3EE; --c-kred:#C084FC; --c2-kred:#F472B6;
     --amb-k:42%; --amb-hoch:64%; --ic-ink:#0B1220; --num-k:52%;
     color-scheme:dark;
   }
   :root:not([data-theme="hell"]) dialog{--surface:rgba(150,165,255,.085);--fill:rgba(150,165,255,.15);--sel:rgba(150,165,255,.22);--cut:#1B2036}
   :root:not([data-theme="hell"])[data-akz="gruen"]{--accent:#10B981;--at:#34D399;--accent-deep:#047857;--accent2:#0E7490}
-  :root:not([data-theme="hell"])[data-akz="indigo"]{--accent:#6366F1;--at:#A5B4FC;--accent-deep:#4F46E5;--accent2:#9333EA}
+  :root:not([data-theme="hell"])[data-akz="indigo"]{--accent:#6366F1;--at:#A5B4FC;--accent-deep:#4F46E5;--accent2:#7C3AED}
   :root:not([data-theme="hell"])[data-akz="orange"]{--accent:#F97316;--at:#FDBA74;--accent-deep:#C2410C;--accent2:#BE123C}
-  :root:not([data-theme="hell"])[data-akz="graphit"]{--accent:#8E8E93;--at:#B4B4BB;--accent-deep:#5A5A62;--accent2:#3F3F46}
+  :root:not([data-theme="hell"])[data-akz="graphit"]{--accent:#8E8E93;--at:#B4B4BB;--accent-deep:#5A5A62;--accent2:#3F3F46;--glut:#8E8E93}
 }
 :root[data-theme="dunkel"]{
     --bg:#04060C; --glass:rgba(20,25,44,.6); --glass-sel:rgba(160,175,255,.13);
@@ -65,23 +65,23 @@
     /* Kante: eine feine Linie rundum und ein heller Strich oben */
     --rand:inset 0 0 0 .68px rgba(190,200,255,.1),inset 0 1px 0 rgba(255,255,255,.1);
     --rand-s:inset 0 0 0 .68px rgba(190,200,255,.085),inset 0 1px 0 rgba(255,255,255,.05);
-    --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#7C3AED; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
+    --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#4F46E5; --glut:#F97316; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
     --c-start:#3B82F6; --c2-start:#8B5CF6; --c-fluss:#FB923C; --c2-fluss:#FBBF24; --c-verm:#34D399; --c2-verm:#22D3EE; --c-kred:#C084FC; --c2-kred:#F472B6;
     --amb-k:42%; --amb-hoch:64%; --ic-ink:#0B1220; --num-k:52%;
     color-scheme:dark;
 }
 :root[data-theme="dunkel"] dialog{--surface:rgba(150,165,255,.085);--fill:rgba(150,165,255,.15);--sel:rgba(150,165,255,.22);--cut:#1B2036}
 :root[data-theme="dunkel"][data-akz="gruen"]{--accent:#10B981;--at:#34D399;--accent-deep:#047857;--accent2:#0E7490}
-:root[data-theme="dunkel"][data-akz="indigo"]{--accent:#6366F1;--at:#A5B4FC;--accent-deep:#4F46E5;--accent2:#9333EA}
+:root[data-theme="dunkel"][data-akz="indigo"]{--accent:#6366F1;--at:#A5B4FC;--accent-deep:#4F46E5;--accent2:#7C3AED}
 :root[data-theme="dunkel"][data-akz="orange"]{--accent:#F97316;--at:#FDBA74;--accent-deep:#C2410C;--accent2:#BE123C}
-:root[data-theme="dunkel"][data-akz="graphit"]{--accent:#8E8E93;--at:#B4B4BB;--accent-deep:#5A5A62;--accent2:#3F3F46}
+:root[data-theme="dunkel"][data-akz="graphit"]{--accent:#8E8E93;--at:#B4B4BB;--accent-deep:#5A5A62;--accent2:#3F3F46;--glut:#8E8E93}
 *{box-sizing:border-box}
 html,body{height:100%}
 @property --amb-c{syntax:'<color>';inherits:true;initial-value:#3B82F6}
-@property --amb-c2{syntax:'<color>';inherits:true;initial-value:#7C3AED}
+@property --amb-c2{syntax:'<color>';inherits:true;initial-value:#F97316}
 @property --amb-k{syntax:'<percentage>';inherits:true;initial-value:0%}
 /* Aurora: links oben das Licht in der Farbe des Bereichs, rechts oben ein zweites in seiner zweiten Farbe; beim Wechsel gehen sie weich ineinander über */
-body{--amb-c:var(--accent);--amb-c2:var(--accent2);--amb:radial-gradient(130vw 540px at 8% -190px,color-mix(in srgb,var(--amb-c) var(--amb-k),transparent),transparent 70%),radial-gradient(120vw 460px at 112% -150px,color-mix(in srgb,var(--amb-c2) calc(var(--amb-k) * .85),transparent),transparent 68%);transition:--amb-c .7s ease,--amb-c2 .7s ease;
+body{--amb-c:var(--accent);--amb-c2:var(--glut);--amb:radial-gradient(130vw 540px at 8% -190px,color-mix(in srgb,var(--amb-c) var(--amb-k),transparent),transparent 70%),radial-gradient(120vw 460px at 112% -150px,color-mix(in srgb,var(--amb-c2) calc(var(--amb-k) * .85),transparent),transparent 68%);transition:--amb-c .7s ease,--amb-c2 .7s ease;
   margin:0;display:flex;flex-direction:column;overflow:hidden;background:var(--amb),var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior-y:none}
 body.ohne-licht{--amb-k:0%}   /* Licht hinter der Seite aus */
 body[data-v="fluss"]{--amb-c:var(--c-fluss);--amb-c2:var(--c2-fluss)}
@@ -307,7 +307,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 .primary{background:linear-gradient(120deg,var(--accent-deep),var(--accent2));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 .5px rgba(255,255,255,.14),0 0 16px 0 color-mix(in srgb,var(--accent2) 40%,transparent)}
 /* Leiste unten: Die Linse trägt die Farben des Bereichs und einen kleinen Schein */
 .tabs-in{box-shadow:var(--rand),0 14px 40px -10px rgba(0,0,0,.5)}
-.tabs-in::before{background:var(--glass-sel) linear-gradient(120deg,color-mix(in srgb,var(--amb-c) 34%,transparent),color-mix(in srgb,var(--amb-c2) 26%,transparent));box-shadow:var(--rand-s),0 0 18px -5px color-mix(in srgb,var(--amb-c) 70%,transparent)}
+.tabs-in::before{background:var(--glass-sel) linear-gradient(120deg,color-mix(in srgb,var(--amb-c) 38%,transparent),color-mix(in srgb,var(--amb-c) 16%,transparent));box-shadow:var(--rand-s),0 0 18px -5px color-mix(in srgb,var(--amb-c) 70%,transparent)}
 /* Symbole der Arten und Bereiche: gefüllt in ihrer Farbe, Licht von oben */
 .ov .ic{border-radius:10px;color:var(--ic-ink);background:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 14px 12px -10px rgba(255,255,255,.28),0 4px 12px -5px color-mix(in srgb,var(--c) 70%,transparent)}
 .gl0{stop-color:var(--at)}
@@ -320,7 +320,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 dialog{box-shadow:var(--rand),0 30px 80px -24px rgba(0,0,0,.8)}
 dialog::backdrop{background:rgba(3,5,12,.5)}
 .gruppe,.fld>span{letter-spacing:.03em}
-.empty .e-ic{background:linear-gradient(135deg,var(--amb-c),var(--amb-c2));color:var(--ic-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 44px -6px color-mix(in srgb,var(--amb-c) 70%,transparent)}
+.empty .e-ic{background:linear-gradient(135deg,color-mix(in srgb,var(--amb-c) 78%,#fff),var(--amb-c) 55%,color-mix(in srgb,var(--amb-c) 80%,#000));color:var(--ic-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 44px -6px color-mix(in srgb,var(--amb-c) 70%,transparent)}
 .primary:active{filter:brightness(1.12)}
 /* ---------- Entwurf „Aurora“: Tippflächen (mindestens 44 × 44 px, wo nötig über eine unsichtbare Fläche) ---------- */
 .x,.weg,.chip,.seg2 button,.toast button,.hinweis button{position:relative}

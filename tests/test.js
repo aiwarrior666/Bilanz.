@@ -495,6 +495,16 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await page.evaluate(() => [document.body.dataset.v, document.querySelector('#tabs').style.getPropertyValue('--i')]), ['verm', '2'], 'Linse von Übersicht nach Vermögen gezogen');
   await ziehQuer(196, yLeiste, 54, yLeiste - 150);
   gleich(await page.evaluate(() => document.body.dataset.v), 'verm', 'Linse nach oben aus der Leiste gezogen: nichts wechselt');
+  // Zwischen Monaten wischen (Entwurf „Aurora“): heute ist der 15.11.2026, der Cashflow zeigt November. Nach rechts gewischt (180 px, mehr als 60 px) kommt Oktober, nach links wieder November;
+  // 40 px reichen nicht, und vom Bildschirmrand aus (x = 10, unter 24 px) passiert nichts.
+  await tab('fluss');
+  const monatT = () => page.evaluate(() => document.querySelector('#v-fluss .mnav b').firstChild.nodeValue);
+  gleich(await monatT(), 'November 2026', 'Cashflow zeigt den laufenden Monat');
+  await ziehQuer(80, 300, 260, 304); gleich(await monatT(), 'Oktober 2026', 'nach rechts gewischt: Monat davor');
+  await ziehQuer(260, 300, 80, 304); gleich(await monatT(), 'November 2026', 'nach links gewischt: Monat danach');
+  await ziehQuer(120, 300, 160, 300); gleich(await monatT(), 'November 2026', '40 px gewischt: nichts wechselt');
+  await ziehQuer(10, 300, 200, 300); gleich(await monatT(), 'November 2026', 'vom Rand gewischt: nichts wechselt');
+  gleich(await page.evaluate(() => document.querySelector('#v-fluss').style.transform), '', 'die Ansicht steht nach dem Wischen wieder an ihrem Platz');
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');
   process.exit(fehler.length ? 1 : 0);

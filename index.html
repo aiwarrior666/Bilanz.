@@ -1293,10 +1293,11 @@ function speichereWert() {
   if (!name) return fehler('Bitte einen Namen eintragen.');
   const v = leseEur(B.v), d = istTag(B.d) ? B.d : heute();
   if (!B.id && v == null) return fehler('Bitte den aktuellen Wert eintragen.');
+  if (v == null && String(B.v ?? '').trim()) return fehler('Der Wert sieht nicht wie ein Betrag aus.');
   const w = B.id ? D.werte[B.id] : { name, typ: B.typ, st: [] };
   w.name = name; w.typ = B.typ;
-  /* neuer Stand nur, wenn sich etwas geändert hat; derselbe Tag ersetzt */
-  if (v != null && (v !== B.v0 || d !== heute() || !w.st.length)) w.st = w.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+  /* neuer Stand nur, wenn sich etwas geändert hat oder der Betrag neu getippt wurde (derselbe Wert bestätigt); derselbe Tag ersetzt */
+  if (v != null && (v !== B.v0 || B.getippt || d !== heute() || !w.st.length)) w.st = w.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
   const id = B.id || uid();
   D.werte[id] = w;
   /* wird aus einer Immobilie ein Konto, verlieren Einnahmen und Kredite ihre Zuordnung */
@@ -1414,7 +1415,7 @@ function speichereKredit() {
     if (zins == null) return fehler('Der Zinssatz sieht falsch aus (z. B. 3,5).');
     if (rate < 0) return fehler('Die Rate kann nicht negativ sein.');
     /* wie bei den Positionen: das Datum ist mit heute vorbelegt, ein neuer Stand entsteht nur, wenn sich etwas geändert hat; derselbe Tag ersetzt */
-    if (v !== B.v0 || d !== heute() || !k.st.length) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+    if (v !== B.v0 || B.getippt || d !== heute() || !k.st.length) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
     Object.assign(k, { art: null, rate, zins, summe: sum && sum > 0 ? sum : null }, gemeinsam); delete k.bis;
   }
   D.kredite[B.id || uid()] = k;
@@ -1626,6 +1627,8 @@ dlg.addEventListener('click', e => {
    Am iPhone meldet der Datumswähler jede Bewegung, ein neu gezeichnetes Feld würde ihn schließen. */
 const vorschauNeu = e => { const v = B && B.t === 'k' && B.art === 'plan' && e.target.matches('input') && dlg.querySelector('#k-vor'); if (v) { leseKredit(); v.textContent = planVorschau(); } };
 dlg.addEventListener('input', vorschauNeu);
+/* Position und Kredit: Wer den Betrag neu tippt, bestätigt ihn, auch wenn er gleich bleibt (dann entsteht ein Stand von heute) */
+dlg.addEventListener('input', e => { if (B && e.target.id === 'f-v') B.getippt = 1; });
 dlg.addEventListener('change', vorschauNeu);
 /* Enter im Feld speichert */
 /* im Monatsabschluss springt Enter ins nächste Feld, erst im letzten wird gespeichert */

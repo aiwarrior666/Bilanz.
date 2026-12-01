@@ -608,6 +608,17 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   const staffel = async (schritte, betrag) => { for (let i = 0; i < Math.abs(schritte); i++) await p3.click(`#v-fluss [data-a="mon"][data-d="${Math.sign(schritte)}"]`); await p3.click('#v-fluss [data-a="posten"]:has-text("Staffel")'); await p3.fill('#f-b', betrag); await p3.click('#dlg [data-b="speichern"]'); };
   await staffel(2, '1.200'); await staffel(-2, '1.050');
   gleich(await p3.evaluate(() => Object.values(Bilanz.daten().posten).find(x => x.name === 'Staffel').hist.map(h => [h.ab, h.b])), [['2026-09', 100000], ['2026-11', 105000], ['2027-01', 120000]], 'neuer Betrag: spätere Erhöhung bleibt');
+  /* Position „Depot alt“: 50.000 am 15.10.2026. Nur „Speichern“ getippt (z. B. nach dem Umbenennen): kein neuer Stand. Denselben Betrag neu getippt: Stand von heute (bis Version 14 keiner,
+     der Hinweis „Stand fehlt“ blieb). Ein Tippfehler („1,5,5“) wird gemeldet (bis Version 14 ging das Blatt zu, als wäre gespeichert). */
+  await p3.click('[data-tab="verm"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Depot alt'); await p3.click('#dlg [data-f="typ"][data-v="Depot"]'); await p3.fill('#f-v', '50.000'); await p3.fill('#f-d', '2026-10-15'); await p3.click('#dlg [data-b="speichern"]');
+  const depotAlt = () => p3.evaluate(() => Object.values(Bilanz.daten().werte).find(x => x.name === 'Depot alt').st.map(x => [x.d, x.v]));
+  await p3.click('#v-verm [data-a="wert"]:has-text("Depot alt")'); await p3.click('#dlg [data-b="speichern"]');
+  const ohneTippen = await depotAlt();
+  await p3.click('#v-verm [data-a="wert"]:has-text("Depot alt")'); await p3.fill('#f-v', '50.000'); await p3.click('#dlg [data-b="speichern"]');
+  gleich([ohneTippen, await depotAlt()], [[['2026-10-15', 5000000]], [['2026-10-15', 5000000], ['2026-11-15', 5000000]]], 'Position: gleicher Betrag neu getippt wird ein Stand von heute, ohne Tippen nicht');
+  await p3.click('#v-verm [data-a="wert"]:has-text("Depot alt")'); await p3.fill('#f-v', '1,5,5'); await p3.click('#dlg [data-b="speichern"]');
+  gleich([await p3.textContent('#dlg .err'), (await depotAlt()).length], ['Der Wert sieht nicht wie ein Betrag aus.', 2], 'Position: unlesbarer Betrag wird gemeldet');
+  await p3.click('#dlg [data-b="zu"]');
   /* Speicher voll: Die Meldung „Speichern fehlgeschlagen“ bleibt stehen (bis Version 14 überdeckte sie „Gespeichert“). */
   await p3.evaluate(() => { Bilanz.daten().e.erinn = 'sofort'; Storage.prototype.setItem = () => { throw new DOMException('voll', 'QuotaExceededError'); }; });
   await p3.click('[data-tab="verm"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Passt nicht mehr'); await p3.fill('#f-v', '1'); await p3.click('#dlg [data-b="speichern"]');

@@ -94,10 +94,16 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await ev(() => { const k = Object.values(Bilanz.daten().kredite).find(k => k.rate === 100000), p = Bilanz.kPlan(k); return [p.n, p.ende, !!Bilanz.kMonat(k, '2049-12'), Bilanz.kMonat(k, '2050-01')]; }), [277, '2049-12', true, null], 'Monate Wohnung; die letzte Rate im Cashflow liegt im selben Monat');
   pruef(!st.includes('Weitere Kredite'), 'alle Kredite zugeordnet');
 
-  // Vermögen: Eigenkapital an der Position, Veränderung beim ETF
+  // Vermögen, Version 16 (Wunsch des Nutzers): in der Vorgabe nur Name und Wert, ohne „Stand vom“, Veränderung und Eigenkapital
+  const vEinz = async () => { await tab('start'); await page.click('#kopf'); await page.click('#dlg [data-b="seite"][data-v="verm"]'); await page.click('#dlg [data-k="vEinz"]'); await page.click('#dlg [data-b="zu"]'); await tab('verm'); };
   await tab('verm');
+  const vk = await text('#v-verm');
+  pruef(vk.includes('ETF-Depot105.000 €') && !vk.includes('Stand ') && !vk.includes('Eigenkapital') && !vk.includes('+5.000 €') && !vk.includes('seit Ende') && !(await page.$('#v-verm .pos, #v-verm .neg')), 'Vorgabe: Vermögen ohne Stand, Veränderung und Eigenkapital: ' + vk);
+  // einschaltbar (Einstellungen → Vermögen → Einzelheiten): Eigenkapital an der Position, Veränderung beim ETF, Stand am Konto
+  await vEinz();
   const vm = await text('#v-verm');
-  pruef(vm.includes('Eigenkapital 100.000 €') && vm.includes('+5.000 €'), 'Vermögen');
+  pruef(vm.includes('Eigenkapital 100.000 €') && vm.includes('+5.000 €') && vm.includes('Stand 31.10.') && vm.includes('seit Ende Oktober'), 'Vermögen mit Einzelheiten: ' + vm);
+  await vEinz();
 
   // Mieterhöhung ab Dezember: 1.300; November bleibt 1.200
   await tab('fluss');
@@ -343,7 +349,17 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await tab('start');
   let sz = await text('#v-start');
   pruef(sz.includes('Zahlungenbis April 2027') && sz.includes('Steuer 12.000 € · Plankredit 8.550 € · Praxiskredit 2.000 € · und 2 mehr23.800 €'), 'Zahlungen auf der Übersicht');
-  pruef(sz.includes('Schulden') && sz.includes('Offene VerbindlichkeitenSteuer−12.000 €'), 'Verbindlichkeit auf der Übersicht');
+  pruef(sz.includes('Schulden') && sz.includes('Offene Verbindlichkeiten−12.000 €'), 'Verbindlichkeit auf der Übersicht');
+  // Version 16: offene Verbindlichkeiten klappen auf wie eine Art; ein Tipp auf den Eintrag öffnet ihn; aufgeklappt bleibt gemerkt
+  gleich(await page.$$eval('#v-start [data-a="verb"]', x => x.length), 0, 'Verbindlichkeiten in der Vorgabe zugeklappt');
+  await page.click('#v-start [data-a="klapp"][data-k="verb"]');
+  await page.reload();
+  gleich(await page.$$eval('#v-start .li.unter[data-a="verb"]', x => x.map(n => n.textContent)), ['Steuer−12.000 €'], 'Verbindlichkeiten aufgeklappt, bleibt gemerkt');
+  await page.click('#v-start .li.unter[data-a="verb"]');
+  gleich(await page.inputValue('#f-name'), 'Steuer', 'Tipp auf die Verbindlichkeit öffnet sie');
+  await page.click('#dlg [data-b="zu"]');
+  await page.click('#v-start [data-a="klapp"][data-k="verb"]');
+  gleich(await page.$$eval('#v-start [data-a="verb"]', x => x.length), 0, 'Verbindlichkeiten wieder zugeklappt');
   // ein Tipp auf den Monat zeigt ihn im Cashflow
   await page.click('#v-start [data-a="zmon"][data-m="2026-12"]');
   const fd = await text('#v-fluss');
@@ -403,7 +419,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await tab('start');
   pruef((await text('#v-start .figs')).startsWith('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel auf der Übersicht, vor Vermögen und Schulden');
   gleich(await page.$$eval('#v-start .figs .fig', x => { const r = x.map(n => n.getBoundingClientRect()); return [x.length, r[1].top === r[2].top, r[0].width > r[1].width * 1.9]; }), [3, true, true], 'Vermögen und Schulden nebeneinander unter der breiten Kachel');
-  gleich(await page.$$eval('#v-start .li.ov .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
+  gleich(await page.$$eval('#v-start .li.gr .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
+  // Version 16: keine Symbole vor den Arten; die Art ist fett und größer als die Positionen darunter
+  gleich(await page.$$eval('#v-start .ic', x => x.length), 0, 'Übersicht: keine Symbole vor den Arten');
+  gleich(await ev(() => { const s = q => getComputedStyle(document.querySelector('#v-start ' + q)), g = s('.li.gr .n'), u = s('.li.unter .n'); return [g.fontWeight, parseFloat(g.fontSize) > parseFloat(u.fontSize), u.fontWeight]; }), ['700', true, '400'], 'Art fett und größer als die Position');
   // Version 8: Bargeld und Konten stehen einzeln unter ihrer Art (seit Version 13 in der Reihenfolge des Eintragens); die Karte steht vor den Zahlungen
   const unter = () => page.$$eval('#v-start .li.unter', x => x.map(n => n.textContent));
   gleich(await unter(), ['Kasse2.000 €', 'Girokonto21.000 €', 'Tagesgeld5.100 €'], 'Übersicht: Bargeld und Konten einzeln, ohne Tippen');

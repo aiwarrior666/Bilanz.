@@ -175,9 +175,11 @@ dialog:focus,dialog:focus-visible{outline:none}
 .ov .n,.ov .s{grid-column:2}
 .ov .v{grid-column:3}
 .ov.li+.ov.li::before{left:55px}
-/* einzelne Position unter ihrer Art, eingerückt bis unter den Namen */
-.li.unter{min-height:40px;padding:8px 14px 8px 55px}
-.li.unter::before{left:55px!important}
+/* einzelne Position unter ihrer Art, eingerückt */
+/* Übersicht: Arten ohne Symbol, fett und eine Stufe größer als die Positionen darunter (Wunsch des Nutzers, Version 16) */
+.li.gr .n{font-size:15px;font-weight:700;white-space:normal}
+.li.unter{min-height:40px;padding:8px 14px 8px 28px}
+.li.unter::before{left:28px!important}
 .li.unter .n{font-weight:400}
 .li.unter .v{font-weight:500}
 /* Reihenfolge durch Ziehen: Griff rechts (dort wischt die Seite nicht), die gezogene Zeile hebt sich ab */
@@ -389,7 +391,7 @@ button{transition:transform .12s ease,opacity .15s ease}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 15;
+const VERSION = 16;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -487,14 +489,14 @@ const RH_K = { 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'j
    verb: offene Verbindlichkeit { name, b, d Fälligkeit, bez? Tag, an dem sie bezahlt wurde } */
 const GRUPPEN = ['posten', 'buch', 'werte', 'kredite', 'verb'];
 /* Einstellungen mit Vorgaben; normE lässt nur gültige Werte durch */
-const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zLauf: 0, zSeit: 0, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, zSofort: 0, zSummen: 0, zEkq: 0, zProz: 1, vSofort: 0, fKach: 1, kKach: 0, auf: ['Bargeld', 'Konto'], zahlZu: 0, zZahl: 1, zMon: 6, rend: 0, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
+const E_STD = { theme: 'system', akz: 'blau', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zLauf: 0, zSeit: 0, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, zSofort: 0, zSummen: 0, zEkq: 0, zProz: 1, vSofort: 0, vEinz: 0, fKach: 1, kKach: 0, auf: ['Bargeld', 'Konto'], zahlZu: 0, zZahl: 1, zMon: 6, rend: 0, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
 const E_WAHL = { theme: ['system', 'hell', 'dunkel'], akz: ['blau', 'gruen', 'indigo', 'orange', 'graphit'], start: ['start', 'fluss', 'verm', 'kred'], spanne: [6, 12, 24, 0], zMon: [3, 6, 12], ksort: ['rest', 'name', 'frei'], erinn: ['sofort', 'tag', 'woche', 'aus'] };
 function normE(e) {
   const z = { ...E_STD, aus: [], auf: E_STD.auf.slice() };
   if (!e || typeof e !== 'object') return z;
   for (const k of Object.keys(E_STD)) {
     if (k === 'aus') z.aus = Array.isArray(e.aus) ? e.aus.filter(v => ['fluss', 'verm', 'kred'].includes(v)) : [];
-    else if (k === 'auf') { if (Array.isArray(e.auf)) z.auf = TYPEN.filter(v => e.auf.includes(v)); }
+    else if (k === 'auf') { if (Array.isArray(e.auf)) z.auf = [...TYPEN, 'verb'].filter(v => e.auf.includes(v)); }
     else if (E_WAHL[k]) { if (E_WAHL[k].includes(e[k])) z[k] = e[k]; }
     else if (e[k] === 0 || e[k] === 1) z[k] = e[k];
   }
@@ -841,12 +843,13 @@ function renderStart() {
   const einzeln = (ty, ws) => !klappbar(ty, ws) || !D.e.auf.includes(ty) ? '' : ws.map(([id, w]) => `<button class="li unter" data-a="wert" data-id="${esc(id)}"><span class="n">${esc(w.name)}</span><span class="v">${eur0(wAm(w, t) ?? 0)}</span></button>`).join('');
   if (D.e.zArten && typen.length) {
     h += `<div class="card">`;
-    h += typen.map(([ty, wert, sch, , ws]) => `<button class="li ov" ${klappbar(ty, ws) ? `data-a="klapp" data-k="${ty}" aria-expanded="${D.e.auf.includes(ty)}"` : 'data-a="zu" data-v="verm"'} style="--c:${TYP_FARBE[ty]}"><span class="ic">${ICON.verm}</span><span class="n">${TYP_NAME[ty]}</span>${sch ? `<span class="s">Kredite ${eur0(sch)} · Eigenkapital ${eur0(wert - sch)}</span>` : D.e.zProz ? `<span class="s">${prozent(wert, verm)} % des Vermögens</span>` : ''}<span class="v">${eur0(wert)}${klappbar(ty, ws) ? `<i class="kl">${ICON.runter}</i>` : ''}</span></button>${einzeln(ty, ws)}`).join('');
+    h += typen.map(([ty, wert, sch, , ws]) => `<button class="li gr" ${klappbar(ty, ws) ? `data-a="klapp" data-k="${ty}" aria-expanded="${D.e.auf.includes(ty)}"` : 'data-a="zu" data-v="verm"'}><span class="n">${TYP_NAME[ty]}</span>${sch ? `<span class="s">Kredite ${eur0(sch)} · Eigenkapital ${eur0(wert - sch)}</span>` : D.e.zProz ? `<span class="s">${prozent(wert, verm)} % des Vermögens</span>` : ''}<span class="v">${eur0(wert)}${klappbar(ty, ws) ? `<i class="kl">${ICON.runter}</i>` : ''}</span></button>${einzeln(ty, ws)}`).join('');
     /* Kredite ohne Zuordnung stehen in einer eigenen Zeile, sonst ginge die Summe nicht auf */
     const frei = summe(Object.values(D.kredite).filter(k => !k.obj || !D.werte[k.obj]).map(kHeute));
-    if (frei) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kred}</span><span class="n">Weitere Kredite</span><span class="s">keinem Objekt zugeordnet</span><span class="v">−${eur0(frei)}</span></button>`;
-    const vb = Object.values(D.verb).filter(x => !x.bez);
-    if (vb.length) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.kal}</span><span class="n">Offene Verbindlichkeiten</span><span class="s">${vb.length === 1 ? esc(vb[0].name) : vb.length + ' Einträge'}</span><span class="v">−${eur0(summe(vb.map(x => x.b)))}</span></button>`;
+    if (frei) h += `<button class="li gr" data-a="zu" data-v="kred"><span class="n">Weitere Kredite</span><span class="s">keinem Objekt zugeordnet</span><span class="v">−${eur0(frei)}</span></button>`;
+    /* offene Verbindlichkeiten klappen auf wie eine Art (gemerkt in D.e.auf als 'verb'), die nächste Fälligkeit zuerst; ein Tipp öffnet die Verbindlichkeit */
+    const vb = Object.entries(D.verb).filter(([, x]) => !x.bez).sort((a, b) => a[1].d < b[1].d ? -1 : 1), vAuf = D.e.auf.includes('verb');
+    if (vb.length) h += `<button class="li gr" data-a="klapp" data-k="verb" aria-expanded="${vAuf}"><span class="n">Offene Verbindlichkeiten</span><span class="v">−${eur0(summe(vb.map(([, x]) => x.b)))}<i class="kl">${ICON.runter}</i></span></button>` + (vAuf ? vb.map(([id, x]) => `<button class="li unter" data-a="verb" data-id="${esc(id)}"><span class="n">${esc(x.name)}</span><span class="v">−${eur0(x.b)}</span></button>`).join('') : '');
     h += `</div>`;
   }
   /* Cashflow und Schuldenfrei */
@@ -856,8 +859,8 @@ function renderStart() {
   if (!D.e.zFluss) f.E = f.R = f.K = f.V = 0;
   if (f.E || f.R || f.K || f.V || frei) {
     h += `<div class="card">`;
-    if (f.E || f.R || f.K || f.V) h += `<button class="li ov" data-a="zu" data-v="fluss" style="--c:var(--c-fluss)"><span class="ic">${ICON.fluss}</span><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T, 'Einnahmen', f.K, f.V)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button>`;
-    if (frei && frei.ende) h += `<button class="li ov" data-a="zu" data-v="kred" style="--c:var(--c-kred)"><span class="ic">${ICON.flagge}</span><span class="n">Schuldenfrei</span><span class="s">Kredite in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button>`;
+    if (f.E || f.R || f.K || f.V) h += `<button class="li gr" data-a="zu" data-v="fluss"><span class="n">Cashflow</span><span class="s">${mName(m)}: ${zt(f.E, f.Z, f.T, 'Einnahmen', f.K, f.V)}</span><span class="v ${farbe(f.rest)}">${signed(f.rest)}</span></button>`;
+    if (frei && frei.ende) h += `<button class="li gr" data-a="zu" data-v="kred"><span class="n">Schuldenfrei</span><span class="s">Kredite in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button>`;
     h += `</div>`;
   }
   /* Zahlungen, die abgehen: dieser und die kommenden Monate; ein Tipp zeigt den Monat im Cashflow */
@@ -938,7 +941,7 @@ function renderVerm() {
   const v = $('#v-verm'), ws = Object.entries(D.werte);
   if (!ws.length) { v.innerHTML = leerSeite('verm', 'Immobilien, Praxis, Depots, Konten', 'Leg jede Position einmal an und trag ab und zu den aktuellen Stand ein, am besten zum Monatsende. Daraus entsteht dein Verlauf.', `<button class="primary" data-a="wert">Position anlegen</button>`); return; }
   const t = heute(), vm = mPlus(monat(), -1), ges = vermAm(t), erst = ersterStand(['werte']);
-  let h = `<div class="hero"><span class="lbl">Vermögen</span><span class="big">${bigEur(ges)}</span>${erst && erst <= monatsEnde(vm) ? vglZeile(ges - vermAm(monatsEnde(vm)), vm) : ''}</div>`;
+  let h = `<div class="hero"><span class="lbl">Vermögen</span><span class="big">${bigEur(ges)}</span>${D.e.vEinz && erst && erst <= monatsEnde(vm) ? vglZeile(ges - vermAm(monatsEnde(vm)), vm) : ''}</div>`;
   const lk = D.e.vSofort ? liqKachel() : '';
   if (lk) h += `<div class="figs zwei">${lk}</div>`;
   h += abschlussZeile();
@@ -948,7 +951,9 @@ function renderVerm() {
     h += `<div class="sec">${TYP_NAME[ty]}<span>${eur0(summe(g.map(([, w]) => wAm(w, t) ?? 0)))}</span></div><div class="card">`;
     h += g.map(([id, w]) => {
       const st = w.st, l = st[st.length - 1], vor = st[st.length - 2], dif = l && vor ? l.v - vor.v : null;
-      /* Immobilie oder Praxis mit Kredit: Eigenkapital = Wert minus Restschuld */
+      /* Vorgabe: nur Name und Wert (Wunsch des Nutzers, Version 16). Einstellungen → Vermögen → Einzelheiten: Datum des Stands, Veränderung zum Stand davor,
+         bei Immobilie oder Praxis mit Kredit das Eigenkapital = Wert minus Restschuld */
+      if (!D.e.vEinz) return li(`data-a="wert" data-id="${esc(id)}"`, esc(w.name), '', l ? eur0(l.v) : '–');
       const hatK = Object.values(D.kredite).some(k => k.obj === id);
       const s = hatK ? 'Eigenkapital ' + eur0((l ? l.v : 0) - schuldVon(id)) : l ? 'Stand ' + datKurz(l.d) : 'kein Stand';
       return li(`data-a="wert" data-id="${esc(id)}"`, esc(w.name), s, l ? eur0(l.v) : '–', dif ? `<span class="${farbe(dif)}">${signed(dif)}</span>` : '');
@@ -1277,7 +1282,7 @@ function zeichneWert(fokus) {
   h += `<div class="fld"><span>Art</span>${chips('typ', TYPEN, B.typ, x => TYP_CHIP[x])}</div>`;
   h += `<div class="duo"><label class="fld"><span>${w ? 'Neuer Stand' : 'Aktueller Wert'}</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Am</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
   if (B.typ === 'Offen') h += `<p class="note">Offene Posten der Praxis: Rechnungen, die noch nicht bezahlt sind. Trag ab und zu die Summe ein.</p>`;
-  if (B.typ === 'Immobilie' || B.typ === 'Praxis') h += `<p class="note">Geschätzter Marktwert. Kredite ordnest du beim Kredit zu, dann steht hier das Eigenkapital.</p>`;
+  if (B.typ === 'Immobilie' || B.typ === 'Praxis') h += `<p class="note">Geschätzter Marktwert. Kredite ordnest du beim Kredit zu.</p>`;
   if (w && w.st.length) {
     const st = w.st.slice().reverse();
     h += `<div class="fld"><span>Verlauf</span><div class="card verlauf">${st.map((x, i) => { const vor = st[i + 1]; const dif = vor ? x.v - vor.v : 0;
@@ -1553,7 +1558,7 @@ function blattEinst(seite = '') {
       <div class="card">${schalter('zArten', 'Vermögen nach Art', 'Konten, Depots, Immobilien … zum Aufklappen')}${schalter('zProz', 'Anteil am Vermögen', 'in Prozent unter jeder Art')}</div>
       <div class="card">${schalter('zFluss', 'Cashflow des Monats')}${schalter('zFrei', 'Schuldenfrei')}${schalter('zZahl', 'Zahlungen', 'was in diesem und den nächsten Monaten abgeht')}</div>
       <div class="card">${auswahl('spanne', 'Zeitraum des Verlaufs', E_WAHL.spanne)}${auswahl('zMon', 'Zahlungen zeigen für', E_WAHL.zMon)}</div>`;
-    if (seite === 'verm') h += `<div class="card">${li('data-b="reihe"', 'Reihenfolge der Positionen', 'durch Ziehen ändern', '').replace('<span class="v"></span>', `<span class="v pfeil">${ICON.rechts}</span>`)}</div><div class="card">${schalter('vSofort', 'Kachel Sofort verfügbar', 'Bargeld und Konten, dazu mit Depots')}${schalter('rend', 'Rendite je Immobilie', 'Mietrendite und Rendite aufs Eigenkapital')}</div>`;
+    if (seite === 'verm') h += `<div class="card">${li('data-b="reihe"', 'Reihenfolge der Positionen', 'durch Ziehen ändern', '').replace('<span class="v"></span>', `<span class="v pfeil">${ICON.rechts}</span>`)}</div><div class="card">${schalter('vSofort', 'Kachel Sofort verfügbar', 'Bargeld und Konten, dazu mit Depots')}${schalter('vEinz', 'Einzelheiten', 'Datum des Stands, Veränderung, Eigenkapital')}${schalter('rend', 'Rendite je Immobilie', 'Mietrendite und Rendite aufs Eigenkapital')}</div>`;
     if (seite === 'fluss') h += `<div class="card">${schalter('tilgAus', 'Tilgung abziehen', e.tilgAus ? 'Cashflow = Einnahmen − Kosten − Zinsen − Tilgung' : 'Cashflow = Einnahmen − Kosten − Zinsen; Tilgung zählt als Vermögensaufbau')}</div><div class="card">${schalter('fKach', 'Kacheln', 'Einnahmen, Kosten, Zinsen und Tilgung des Monats')}${schalter('jeObj', 'Je Objekt', 'Miete, Kosten, Zinsen und Tilgung je Immobilie und Praxis')}${schalter('jahr', 'Jahresübersicht', 'Balken je Monat und Summen fürs Jahr')}</div>`;
     if (seite === 'kred') h += `<div class="card">${schalter('kKach', 'Kacheln', 'Raten, Zinsen und Tilgung des Monats')}${schalter('schaetzen', 'Restschuld schätzen', e.schaetzen ? 'zieht seit dem letzten Stand je Monat die Tilgung ab' : 'zeigt den zuletzt eingetragenen Stand der Bank')}${auswahl('ksort', 'Sortieren nach', E_WAHL.ksort)}</div>`;
     h += seite === 'sich' ? '' : '<div style="height:14px"></div>';

@@ -71,6 +71,11 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
 
   // Übersicht: Vermögen 300.000 + 400.000 + 105.000 + 20.000 = 825.000; Kredite 300.000; netto 525.000; Ende Okt. 820.000 − 300.000 = 520.000 → +5.000
   await tab('start');
+  // Version 13 (Wunsch des Nutzers): Eigenkapitalquote, Veränderung seit dem Vormonat und Verlauf sind in der Vorgabe aus. Für die weiteren Prüfungen werden sie eingeschaltet.
+  const kahl = await text('#v-start .hero');
+  pruef(kahl.includes('525.000€') && !kahl.includes('Eigenkapital') && !kahl.includes('seit Ende') && !(await page.$('#v-start .g-line')), 'Vorgabe: Übersicht ohne Quote, Veränderung und Verlauf: ' + kahl);
+  await page.click('#kopf'); await page.click('#dlg [data-b="seite"][data-v="start"]'); for (const k of ['zEkq', 'zSeit', 'zLauf']) await page.click(`#dlg [data-k="${k}"]`); await page.click('#dlg [data-b="zu"]');
+  pruef(!!(await page.$('#v-start .g-line')), 'Verlauf einschaltbar');
   const st = await text('#v-start');
   pruef(st.includes('525.000€'), 'Nettovermögen');
   pruef(st.includes('+5.000 € seit Ende Oktober'), 'Vergleich mit Oktober');
@@ -250,19 +255,29 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   const hinweis = () => ev(() => { const e = document.querySelector('#f-ab + em'); return [e.textContent, getComputedStyle(e).display]; });
   gleich(await hinweis(), ['Datum wählen', 'block'], 'leeres Datum der Aufnahme zeigt einen Hinweis');
   pruef((await text('#dlg')).includes('auch wenn das Jahre her ist'), 'Erklärung: rechnet ab der Aufnahme');
-  await page.fill('#f-summe', '120.000'); await page.fill('#f-ab', '2025-05-15');
+  // Version 13: nur Summe, Aufnahme, letzte Rate und Rate im Monat; den Zinssatz rechnet die App.
+  // 10.000 am 1.11.2026, letzte Rate am 1.12.2026 → eine Rate. Mit 10.100: 10.000 × (1 + r) = 10.100 → r = 1 % im Monat = 12 % im Jahr; heute (15.11.) ist noch alles offen.
+  await page.fill('#f-summe', '10.000'); await page.fill('#f-ab', '2026-11-01');
   gleich((await hinweis())[1], 'none', 'Hinweis weg, sobald ein Datum gewählt ist');
   // die Vorschau folgt den Eingaben, ohne dass das Blatt neu gezeichnet wird (dasselbe Feld bleibt stehen, sonst schlösse sich am iPhone der Datumswähler)
-  // hier noch ohne tilgungsfreie Zeit: 60 ÷ 3 = 20 Raten je 6.000; bis heute sechs Quartalsenden (30.6.2025 bis 30.9.2026) → 120.000 − 36.000 = 84.000
   await ev(() => { document.querySelector('#f-ab').dataset.selbes = '1'; });
-  await page.fill('#f-zins', '4'); await page.fill('#f-lauf', '5'); await page.fill('#f-ab', '2025-05-15'); await page.dispatchEvent('#f-ab', 'change');
-  gleich([await ev(() => document.querySelector('#f-ab').dataset.selbes), (await text('#k-vor')).includes('Restschuld heute 84.000,00 €')], ['1', true], 'Vorschau folgt den Eingaben, ohne das Blatt neu zu zeichnen'); await page.fill('#f-zins', '4'); await page.fill('#f-lauf', '5'); await page.fill('#f-frei', '5');
-  await speichern();
-  pruef((await text('#dlg .err')).includes('kürzer sein als die Laufzeit'), 'tilgungsfrei kürzer als die Laufzeit');
-  await page.fill('#f-frei', '1'); await chip('tilg', 'gleich');
-  const vs = await text('#dlg');
-  pruef(vs.includes('Restschuld heute 105.000,00 €') && vs.includes('nächste Zahlung am 31.12.: 8.550,00 €') && vs.includes('Erste Tilgung am 30.6., letzte Rate am 31.3.30'), 'Vorschau im Blatt');
-  await speichern();
+  await page.fill('#f-bis', '2026-12-01'); await page.dispatchEvent('#f-bis', 'change'); await page.fill('#f-rate', '10.100');
+  const vs = await text('#k-vor');
+  gleich([await ev(() => document.querySelector('#f-ab').dataset.selbes), vs.includes('Zinssatz 12 % im Jahr (errechnet)'), vs.includes('Restschuld heute 10.000,00 €'), vs.includes('nächste Rate am 1.12.: 10.100,00 €')], ['1', true, true, true], 'Plan: Zinssatz errechnet, Vorschau folgt den Eingaben, ohne das Blatt neu zu zeichnen: ' + vs);
+  pruef(!(await page.$('#f-zins')) && !(await page.$('#f-lauf')), 'Plan: kein Feld für Zinssatz oder Laufzeit');
+  // zwei Raten (bis 1.1.2027) je 4.000 = 8.000: reicht nicht für 10.000
+  await page.fill('#f-bis', '2027-01-01'); await page.fill('#f-rate', '4.000'); await speichern();
+  pruef((await text('#dlg .err')).includes('nicht getilgt: 2 Raten ergeben 8.000,00 €, es fehlen 2.000,00 €'), 'Plan: Rate zu klein für die Laufzeit');
+  await page.click('#dlg [data-b="zu"]');
+  // Rechnung allein: 10.000 am 15.1.2026 bis 15.3.2026, Rate 5.075,12, 12 % → 15.2.: Zinsen 10.000 × 1 % = 100,00, Tilgung 4.975,12, Rest 5.024,88; 15.3. (letzte): Zinsen 50,25, Tilgung = Rest
+  gleich(await ev(() => { const k = { art: 'plan', summe: 1000000, ab: '2026-01-15', bis: '2026-03-15', rate: 507512, zins: 12 }; return [Bilanz.kTermine(k).map(x => [x.d, x.zins, x.tilg, x.rest]), Bilanz.kAm(k, '2026-02-14'), Bilanz.kAm(k, '2026-02-15'), Bilanz.kMonat(k, '2026-03').rate]; }),
+    [[['2026-02-15', 10000, 497512, 502488], ['2026-03-15', 5025, 502488, 0]], 1000000, 502488, 507513], 'Plan mit Monatsrate: Zinsen, Tilgung und Rest je Termin, die letzte Rate nimmt den Rest');
+  // Zinssatz: 12 Raten je 1.000 für 12.000 → 0 %; je 900 reichen nicht → keiner; zwei Raten je 5.075,12 für 10.000: r aus 10.000 × (1 + r)² = 5.075,12 × (2 + r) → r = 0,99994 % im Monat = 11,999 % im Jahr
+  gleich(await ev(() => [Bilanz.planZins(1200000, 100000, 12), Bilanz.planZins(1200000, 90000, 12), Bilanz.planZins(1000000, 507512, 2), Bilanz.planZins(1000000, 1010000, 1)]), [0, null, 11.999, 12], 'Zinssatz aus Summe, Rate und Zahl der Raten');
+  // Der Plankredit der weiteren Prüfungen ist ein Plan aus Version 5 bis 12 (Zinssatz, Laufzeit, tilgungsfrei; fällig am Quartalsende). Solche Kredite rechnen weiter wie bisher;
+  // das Blatt bietet diese Eingabe nicht mehr, deshalb kommt er aus dem Speicher.
+  const alt = async aend => { await page.evaluate(a => { const d = JSON.parse(localStorage.getItem('bilanz.v1')); d.kredite.plank = Object.assign(d.kredite.plank || { name: 'Plankredit', art: 'plan', summe: 12000000, ab: '2025-05-15', zins: 4, lauf: 60, frei: 12, tilg: 'gleich', rate: 0, st: [] }, a); localStorage.setItem('bilanz.v1', JSON.stringify(d)); }, aend); await page.reload(); await tab('kred'); };
+  await alt({});
   const plan = () => ev(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Plankredit'), t = Bilanz.kTermine(k); return { t: t.slice(0, 6).map(x => [x.d, x.zins, x.tilg]), n: t.length, ende: [t[t.length - 1].d, t[t.length - 1].rest], am: ['2025-05-14', '2026-06-29', '2026-06-30', '2026-11-15'].map(d => Bilanz.kAm(k, d)), p: Bilanz.kPlan(k), feld: [k.art, k.ab, k.lauf, k.frei, k.tilg, k.st.length] }; });
   let pl = await plan();
   gleich(pl.t, [['2025-06-30', 60000, 0], ['2025-09-30', 120000, 0], ['2025-12-31', 120000, 0], ['2026-03-31', 120000, 0], ['2026-06-30', 120000, 750000], ['2026-09-30', 112500, 750000]], 'Plan: Zinsen und Tilgung je Quartalsende');
@@ -286,14 +301,15 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.click('#dlg [data-b="zu"]');
   // Umschalter „Gleiche Rate“ (Annuität): A = 120.000 × 0,01 ÷ (1 − 1,01^−16) = 8.153,35
   // 30.6.2026: 1.200 Zinsen, 6.953,35 Tilgung, Rest 113.046,65; 30.9.2026: 1.130,47 Zinsen, 7.022,88 Tilgung, Rest 106.023,77; 31.12.2026: 1.060,24 Zinsen
-  await page.click('#v-kred [data-a="kredit"]:has-text("Plankredit")'); await chip('tilg', 'rate'); await speichern();
+  await alt({ tilg: 'rate' });
   pl = await plan();
   gleich([pl.t[4], pl.t[5], pl.am[3], pl.n, pl.ende], [['2026-06-30', 120000, 695335], ['2026-09-30', 113047, 702288], 10602377, 20, ['2030-03-31', 0]], 'Gleiche Rate: Annuität');
   gleich(await ev(() => { const x = Bilanz.fluss('2026-12').kred.find(k => k.name === 'Plankredit'); return [x.zins, x.tilg, x.rate]; }), [106024, 709311, 815335], 'Gleiche Rate im Dezember');
+  await alt({ tilg: 'gleich' });
+  // im Blatt: Enddatum aus der Laufzeit vorbelegt (15.5.2025 + 60 Monate), Hinweis auf die alte Rechnung; ohne Sichern ändert sich nichts
   await page.click('#v-kred [data-a="kredit"]:has-text("Plankredit")');
-  pruef(await page.$eval('#dlg [data-f="tilg"][data-v="rate"]', b => b.getAttribute('aria-pressed') === 'true'), 'Umschalter gemerkt');
-  await chip('tilg', 'gleich'); await speichern();
-  await page.reload();
+  gleich([await page.inputValue('#f-bis'), (await text('#dlg')).includes('rechnet noch wie früher (Zinssatz 4 %')], ['2030-05-15', true], 'alter Plan im Blatt: Enddatum vorbelegt, Hinweis');
+  await page.click('#dlg [data-b="zu"]');
   gleich((await plan()).feld, ['plan', '2025-05-15', 60, 12, 'gleich', 0], 'Plan bleibt nach dem Neuladen');
 
   // Offene Verbindlichkeit: Steuer 12.000, fällig am 10.12.2026. Zählt als Schuld und steht im Dezember im Cashflow.
@@ -376,7 +392,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef((await text('#v-start .figs')).startsWith('28.100 €Sofort verfügbar · mit Depots 133.100 €'), 'Kachel auf der Übersicht, vor Vermögen und Schulden');
   gleich(await page.$$eval('#v-start .figs .fig', x => { const r = x.map(n => n.getBoundingClientRect()); return [x.length, r[1].top === r[2].top, r[0].width > r[1].width * 1.9]; }), [3, true, true], 'Vermögen und Schulden nebeneinander unter der breiten Kachel');
   gleich(await page.$$eval('#v-start .li.ov .n', x => x.map(n => n.textContent).slice(0, 6)), ['Bargeld', 'Konten', 'Depots & ETF', 'Immobilien', 'Praxis', 'Offene Posten'], 'Übersicht: dieselbe Reihenfolge');
-  // Version 8: Bargeld und Konten stehen einzeln unter ihrer Art, die größte Position zuerst; die Karte steht vor den Zahlungen
+  // Version 8: Bargeld und Konten stehen einzeln unter ihrer Art (seit Version 13 in der Reihenfolge des Eintragens); die Karte steht vor den Zahlungen
   const unter = () => page.$$eval('#v-start .li.unter', x => x.map(n => n.textContent));
   gleich(await unter(), ['Kasse2.000 €', 'Girokonto21.000 €', 'Tagesgeld5.100 €'], 'Übersicht: Bargeld und Konten einzeln, ohne Tippen');
   const sx = await text('#v-start');
@@ -408,10 +424,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   const so = await text('#v-start');
   pruef(so.indexOf('Girokonto21.000 €') < so.indexOf('CashflowNovember') && so.indexOf('CashflowNovember') < so.indexOf('Zahlungenbis') && so.indexOf('Schuldenfrei') < so.indexOf('Zahlungenbis'), 'Cashflow steht vor den Zahlungen, die Zahlungen zuletzt');
   // weitere Schalter: Eigenkapitalquote, Anteil in Prozent, Kacheln in Cashflow und Krediten
-  pruef((await text('#v-start .hero')).includes('Eigenkapital ') && so.includes('% des Vermögens'), 'Quote und Anteil in der Vorgabe an');
-  await seite('start'); await page.click('#dlg [data-k="zQuote"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
+  pruef((await text('#v-start .hero')).includes('Eigenkapital ') && so.includes('% des Vermögens'), 'Quote (oben eingeschaltet) und Anteil (Vorgabe) stehen da');
+  await seite('start'); await page.click('#dlg [data-k="zEkq"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
   pruef(!(await text('#v-start .hero')).includes('Eigenkapital') && !(await text('#v-start')).includes('% des Vermögens'), 'Quote und Anteil abschaltbar');
-  await seite('start'); await page.click('#dlg [data-k="zQuote"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
+  await seite('start'); await page.click('#dlg [data-k="zEkq"]'); await page.click('#dlg [data-k="zProz"]'); await zu();
   await tab('kred');
   pruef(!(await text('#v-kred')).includes('Raten im Monat'), 'Kredite: Kacheln in der Vorgabe aus');
   await tab('start'); await seite('kred'); await page.click('#dlg [data-k="kKach"]'); await zu(); await tab('kred');
@@ -421,10 +437,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await tab('start'); await seite('fluss'); await page.click('#dlg [data-k="fKach"]'); await zu(); await tab('fluss');
   gleich(await page.$$eval('#v-fluss .figs', x => x.length), 0, 'Cashflow: Kacheln abschaltbar');
   await tab('start'); await seite('fluss'); await page.click('#dlg [data-k="fKach"]'); await zu();
-  // eigene Reihenfolge durch Ziehen: Vorgabe die größte zuerst (Girokonto 21.000, Tagesgeld 5.100); Tagesgeld am Griff über Girokonto ziehen
+  // eigene Reihenfolge durch Ziehen: Vorgabe wie eingetragen (erst Girokonto, dann Tagesgeld); Tagesgeld am Griff über Girokonto ziehen
   await seite('verm'); await page.click('#dlg [data-b="reihe"]');
   const reihe = () => page.$$eval('#dlg .reihe', x => x.map(c => [...c.children].map(z => z.textContent)).find(c => c.includes('Girokonto')));
-  gleich(await reihe(), ['Girokonto', 'Tagesgeld'], 'Reihenfolge: Vorgabe die größte zuerst');
+  gleich(await reihe(), ['Girokonto', 'Tagesgeld'], 'Reihenfolge: Vorgabe wie eingetragen');
   const griff = await page.locator('#dlg .zeile:has-text("Tagesgeld") .zug').boundingBox();
   await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2); await page.mouse.down();
   await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2 - 20, { steps: 4 }); await page.mouse.move(griff.x + griff.width / 2, griff.y + griff.height / 2 - 40, { steps: 4 }); await page.mouse.up();
@@ -536,6 +552,21 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef(b2.n === 1 && b2.von === 'blur(10px)' && b2.hinten === 'glasAn' && danach === 'none 1 0', 'Blatt öffnet: Inhalt wird scharf, dahinter wächst die Unschärfe, danach kein Filter: ' + JSON.stringify(b2) + ' ' + danach);
   const b3 = await blatt(p3);
   pruef(b3.n === 0 && b3.hinten === 'none', 'Blatt öffnet mit „Bewegung reduzieren“: nichts läuft: ' + JSON.stringify(b3));
+  /* Version 13 im dritten Fenster (ohne Bewegung; eigene Kopie der Daten, die Summen oben bleiben):
+     Kredit nach Plan anlegen: 10.000 am 1.11.2026, letzte Rate 1.12.2026, Rate 10.100 → 12 %; im Dezember 100 Zinsen und 10.000 Tilgung; bleibt nach dem Neuladen.
+     Neues Konto mit dem größten Betrag steht unter den Konten zuletzt (Reihenfolge wie eingetragen, nicht nach Größe). */
+  await p3.click('#dlg [data-b="zu"]');   // das Blatt aus der Prüfung davor
+  await p3.click('[data-tab="kred"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Monatsplan'); await p3.click('#dlg [data-f="art"][data-v="plan"]');
+  await p3.fill('#f-summe', '10.000'); await p3.fill('#f-ab', '2026-11-01'); await p3.fill('#f-bis', '2026-12-01'); await p3.fill('#f-rate', '10.100'); await p3.click('#dlg [data-b="speichern"]');
+  const neuerPlan = () => p3.evaluate(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Monatsplan'), x = Bilanz.fluss('2026-12').kred.find(y => y.name === 'Monatsplan'); return [k.art, k.ab, k.bis, k.rate, k.zins, k.lauf === undefined, x.zins, x.tilg, Bilanz.kAm(k, '2026-11-15'), Bilanz.kAm(k, '2026-12-01')]; });
+  gleich(await neuerPlan(), ['plan', '2026-11-01', '2026-12-01', 1010000, 12, true, 10000, 1000000, 1000000, 0], 'neuer Plan gespeichert: Zinssatz 12 %, im Dezember 100 Zinsen und 10.000 Tilgung');
+  pruef((await p3.textContent('#v-kred')).includes('Monatsplan') && (await p3.textContent('#v-kred')).includes('12 % im Jahr'), 'neuer Plan im Bereich Kredite mit errechnetem Zinssatz');
+  await p3.reload();
+  gleich(await neuerPlan(), ['plan', '2026-11-01', '2026-12-01', 1010000, 12, true, 10000, 1000000, 1000000, 0], 'neuer Plan bleibt nach dem Neuladen');
+  await p3.click('[data-tab="verm"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Zuletzt eingetragen'); await p3.click('#dlg [data-f="typ"][data-v="Konto"]'); await p3.fill('#f-v', '900.000'); await p3.click('#dlg [data-b="speichern"]');
+  await p3.click('[data-tab="start"]');
+  const konten = await p3.$$eval('#v-start .li.unter', x => x.map(n => n.querySelector('.n').textContent));
+  pruef(konten[konten.length - 1] === 'Zuletzt eingetragen' && konten.length > 2, 'Reihenfolge wie eingetragen: das neue, größte Konto steht zuletzt: ' + konten.join(', '));
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

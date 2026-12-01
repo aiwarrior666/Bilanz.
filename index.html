@@ -26,7 +26,7 @@
   --good:#047857; --danger:#C8001A; --warn:#C2410C; --cut:#FFFFFF;
   /* je Bereich zwei Farben: das Licht hinter der Seite, das Symbol, die Linse in der Leiste */
   --c-start:#2563EB; --c-fluss:#EA580C; --c2-fluss:#E11D48; --c-verm:#047857; --c2-verm:#0891B2; --c-kred:#9333EA; --c2-kred:#EC4899;
-  --amb-k:15%; --amb-hoch:30%; --ic-ink:#FFFFFF; --num-k:100%; --unten:max(8px,calc(env(safe-area-inset-bottom,0px) - 14px));
+  --amb-k:70%; --licht:#FFFFFF; --ic-ink:#FFFFFF; --num-k:100%; --unten:max(8px,calc(env(safe-area-inset-bottom,0px) - 14px));
   --display:"Outfit",-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,system-ui,sans-serif;
   --body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
   --round:var(--display);
@@ -49,7 +49,7 @@
     --rand-s:inset 0 0 0 .68px rgba(190,200,255,.085),inset 0 1px 0 rgba(255,255,255,.05);
     --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#4F46E5; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
     --c-start:#3B82F6; --c-fluss:#FB923C; --c2-fluss:#FBBF24; --c-verm:#34D399; --c2-verm:#22D3EE; --c-kred:#C084FC; --c2-kred:#F472B6;
-    --amb-k:42%; --amb-hoch:64%; --ic-ink:#0B1220; --num-k:66%;
+    --amb-k:15%; --licht:#A9B8FF; --ic-ink:#0B1220; --num-k:66%;
     color-scheme:dark;
   }
   :root:not([data-theme="hell"]) dialog{--surface:rgba(150,165,255,.085);--fill:rgba(150,165,255,.15);--sel:rgba(150,165,255,.22);--cut:#1B2036}
@@ -67,7 +67,7 @@
     --rand-s:inset 0 0 0 .68px rgba(190,200,255,.085),inset 0 1px 0 rgba(255,255,255,.05);
     --accent:#3B82F6; --at:#7AA7FF; --accent-deep:#2563EB; --accent2:#4F46E5; --good:#34D399; --danger:#FF5A50; --warn:#FB923C;
     --c-start:#3B82F6; --c-fluss:#FB923C; --c2-fluss:#FBBF24; --c-verm:#34D399; --c2-verm:#22D3EE; --c-kred:#C084FC; --c2-kred:#F472B6;
-    --amb-k:42%; --amb-hoch:64%; --ic-ink:#0B1220; --num-k:66%;
+    --amb-k:15%; --licht:#A9B8FF; --ic-ink:#0B1220; --num-k:66%;
     color-scheme:dark;
 }
 :root[data-theme="dunkel"] dialog{--surface:rgba(150,165,255,.085);--fill:rgba(150,165,255,.15);--sel:rgba(150,165,255,.22);--cut:#1B2036}
@@ -79,16 +79,13 @@
 html,body{height:100%}
 @property --amb-c{syntax:'<color>';inherits:true;initial-value:#3B82F6}
 @property --amb-c2{syntax:'<color>';inherits:true;initial-value:#F97316}
-@property --amb-k{syntax:'<percentage>';inherits:true;initial-value:0%}
-/* Aurora: links oben das Licht in der Farbe des Bereichs, rechts oben ein zweites in seiner zweiten Farbe; beim Wechsel gehen sie weich ineinander über */
-body{--amb-c:var(--accent);--amb-c2:var(--accent2);--amb:radial-gradient(150vw 540px at 28% -200px,color-mix(in srgb,var(--amb-c) var(--amb-k),transparent),transparent 70%),radial-gradient(95vw 380px at 108% -170px,color-mix(in srgb,var(--amb-c2) calc(var(--amb-k) * .7),transparent),transparent 68%);transition:--amb-c .7s ease,--amb-c2 .7s ease;
+/* Licht hinter der Seite (Version 14, wie Track. v164): ein einziges ruhiges Licht von oben in der Farbe des Grunds, in jedem Bereich dasselbe. Die Farbe des Bereichs (--amb-c, --amb-c2) tragen die Linse der Leiste und der Verlauf der großen Zahl. */
+body{--amb-c:var(--accent);--amb-c2:var(--accent2);--amb:radial-gradient(170vw 520px at 50% -240px,color-mix(in srgb,var(--licht) var(--amb-k),transparent),transparent 70%);transition:--amb-c .7s ease,--amb-c2 .7s ease;
   margin:0;display:flex;flex-direction:column;overflow:hidden;background:var(--amb),var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior-y:none}
 body.ohne-licht{--amb-k:0%}   /* Licht hinter der Seite aus */
 body[data-v="fluss"]{--amb-c:var(--c-fluss);--amb-c2:var(--c2-fluss)}
 body[data-v="verm"]{--amb-c:var(--c-verm);--amb-c2:var(--c2-verm)}
 body[data-v="kred"]{--amb-c:var(--c-kred);--amb-c2:var(--c2-kred)}
-/* Das Licht zeigt die Lage: Steht die große Zahl des offenen Bereichs im Minus (.big.neg), wird das zweite Licht rot */
-body:has(.view:not([hidden]) .big.neg){--amb-c2:var(--danger)}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--at);outline-offset:2px}
@@ -351,11 +348,7 @@ dialog::backdrop{background:rgba(3,5,12,.5)}
 .zurueck,.li.unter,.verlauf .li,.li.ab input{min-height:44px}
 .zug{height:44px}
 /* ---------- Entwurf „Aurora“: Bewegung ---------- */
-/* Der Auftritt eines Bereichs steht im Script (auftritt()). Blätter federn herein (Keyframes sheet weiter oben), das Zeichen des gewählten Bereichs springt kurz auf, das Licht leuchtet beim Wechsel auf. */
-@keyframes ambPuls{from{--amb-k:var(--amb-hoch)}}
-@keyframes ambPuls2{from{--amb-k:var(--amb-hoch)}}
-body.puls:not(.ohne-licht){animation:ambPuls 1.1s var(--aus)}
-body.puls2:not(.ohne-licht){animation:ambPuls2 1.1s var(--aus)}
+/* Der Auftritt eines Bereichs steht im Script (auftritt()). Blätter federn herein (Keyframes sheet weiter oben), das Zeichen des gewählten Bereichs springt kurz auf. */
 /* Linse wird gezogen: Sie folgt dem Finger ohne Verzögerung und ist dabei etwas größer */
 .tabs-in.zieht::before{transition:none;transform:translateX(calc(var(--i,0) * (100% + 2px))) scale(1.07,1.12)}
 @keyframes tabAuf{from{transform:scale(.72)}}
@@ -366,7 +359,7 @@ body.puls2:not(.ohne-licht){animation:ambPuls2 1.1s var(--aus)}
 button{transition:transform .12s ease,opacity .15s ease}
 @keyframes schweb{50%{transform:translateY(-5px)}}
 .empty .e-ic{animation:schweb 4.5s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,dialog[open]::backdrop,dialog.zu::backdrop,dialog.zu>*,.toast,.toast>*,body.puls,body.puls2,.tab[aria-current="page"] svg,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
+@media (prefers-reduced-motion:reduce){dialog[open],dialog.zu,dialog[open]::backdrop,dialog.zu::backdrop,dialog.zu>*,.toast,.toast>*,.tab[aria-current="page"] svg,.empty .e-ic{animation:none}.tabs-in::before,.sw,.sw::after,button{transition:none}}
 </style>
 </head>
 <body data-v="start">
@@ -396,7 +389,7 @@ button{transition:transform .12s ease,opacity .15s ease}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 13;
+const VERSION = 14;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1037,7 +1030,7 @@ function zeige(v, oben = true) {
   if (v !== war) auftritt($('#v-' + v));
 }
 /* Wechsel des Bereichs (Version 13, wie Track. v163: „wie bei iOS, einfach“): Der Inhalt blendet einmal kurz über, nichts steigt auf, nichts wird scharf. Die große Zahl zählt hoch,
-   die Linie des Verlaufs zeichnet sich, Balken wachsen, das Licht hinter der Seite leuchtet kurz auf. Läuft über die Web Animations API an den Elementen, die gerade da sind:
+   die Linie des Verlaufs zeichnet sich, Balken wachsen. Läuft über die Web Animations API an den Elementen, die gerade da sind:
    Zeichnet die Ansicht währenddessen neu, stehen die neuen Teile sofort fertig da. Mit „Bewegung reduzieren“ passiert nichts davon. */
 function auftritt(el) {
   if (ruhig() || !el.animate) return;
@@ -1046,7 +1039,6 @@ function auftritt(el) {
   el.querySelectorAll('.g-line').forEach(p => { const L = p.getTotalLength(); if (L) p.animate([{ strokeDasharray: L, strokeDashoffset: L }, { strokeDasharray: L, strokeDashoffset: 0 }], { duration: 950, delay: 140, easing: aus, fill: 'backwards' }); });
   el.querySelectorAll('.g-area, .g-glow, .g-end').forEach(p => p.animate([{ opacity: 0 }, {}], { duration: 520, delay: 520, easing: 'ease-out', fill: 'backwards' }));
   el.querySelectorAll('.b-bar').forEach((p, i) => p.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 520, delay: 120 + i * 24, easing: aus, fill: 'backwards' }));
-  { const k = document.body.classList, a = k.contains('puls'); k.toggle('puls', !a); k.toggle('puls2', a); }   // zwei gleiche Animationen im Wechsel: startet neu, ohne dass die Seite dafür sofort neu vermessen werden muss
   el.querySelectorAll('.big').forEach(n => zaehl(n));
 }
 /* Große Zahl zählt auf ihren Wert: beim Auftritt eines Bereichs in 0,6 s von 70 % aus, sonst vom Wert, der vorher dastand (von). Nur die Ziffern vor dem €-Zeichen, Punkt je Tausend;
@@ -1550,7 +1542,7 @@ function blattEinst(seite = '') {
       h += `<p class="note">Die Kopien schützen vor Versehen in der App. Geht das iPhone verloren, hilft nur die Sicherung in iCloud Drive.</p>`;
       h += `<div class="fuss"><button class="ghost danger" type="button" data-b="allesweg">Alle Daten löschen</button></div>`;
     }
-    if (seite === 'darst') h += `<div class="card">${auswahl('theme', 'Erscheinungsbild', E_WAHL.theme)}${auswahl('akz', 'Akzentfarbe', E_WAHL.akz)}</div><div class="card">${schalter('licht', 'Licht hinter der Seite', 'farbiger Schein oben, je Bereich')}${schalter('cent', 'Cent anzeigen', 'in Listen; große Zahlen immer ohne')}${schalter('verbergen', 'Beträge verbergen', 'zeigt ••• statt Zahlen, z. B. wenn jemand mitschaut')}</div>`;
+    if (seite === 'darst') h += `<div class="card">${auswahl('theme', 'Erscheinungsbild', E_WAHL.theme)}${auswahl('akz', 'Akzentfarbe', E_WAHL.akz)}</div><div class="card">${schalter('licht', 'Licht hinter der Seite', 'weicher Schein von oben')}${schalter('cent', 'Cent anzeigen', 'in Listen; große Zahlen immer ohne')}${schalter('verbergen', 'Beträge verbergen', 'zeigt ••• statt Zahlen, z. B. wenn jemand mitschaut')}</div>`;
     if (seite === 'ber') h += `<div class="card">${['fluss', 'verm', 'kred'].map(v => `<button type="button" class="li" data-b="bereich" data-v="${v}"><span class="n">${E_NAME.start[v]}</span><span class="v"><i class="sw ${e.aus.includes(v) ? '' : 'an'}"></i></span></button>`).join('')}</div><p class="note">Ausgeschaltete Bereiche verschwinden aus der Leiste; ihre Daten bleiben und zählen weiter.</p><div class="card">${auswahl('start', 'Beim Öffnen', E_WAHL.start.filter(v => !e.aus.includes(v)))}</div>`;
     /* Übersicht: in der Reihenfolge, in der die Teile auf der Seite stehen */
     if (seite === 'start') h += `<div class="card">${schalter('zHinw', 'Hinweise', 'Monatsabschluss, Zinsbindung, Überfälliges')}${schalter('zEkq', 'Eigenkapitalquote', 'unter dem Nettovermögen')}${schalter('zSeit', 'Veränderung seit dem Vormonat', 'unter dem Nettovermögen')}${schalter('zLauf', 'Verlauf des Nettovermögens', 'als Grafik')}${schalter('zSummen', 'Kacheln Vermögen und Schulden')}${schalter('zSofort', 'Kachel Sofort verfügbar', 'Bargeld und Konten, dazu mit Depots')}</div>

@@ -2,12 +2,16 @@
 // Rechenwege stehen an den Prüfungen. Gehört nicht zur App.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os');
-const URL_ = 'file://' + path.join(__dirname, '..', 'index.html');
+// Die App kommt von einem kleinen Webserver, nicht als Datei: Bei file:// verliert Chromium manchmal, was gerade gespeichert wurde, wenn die Seite gleich danach neu lädt (Prüfungen wurden zufällig rot).
+const server = require('http').createServer((q, r) => q.url === '/' ? fs.readFile(path.join(__dirname, '..', 'index.html'), (e, d) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(d); }) : r.writeHead(404).end());
+let URL_;
 let ok = 0; const fehler = [];
 const pruef = (wahr, was) => { if (wahr) ok++; else fehler.push(was); };
 const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(soll), was + ': ist ' + JSON.stringify(ist) + ', soll ' + JSON.stringify(soll));
 
 (async () => {
+  await new Promise(fertig => server.listen(0, '127.0.0.1', fertig));
+  URL_ = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', colorScheme: 'dark', acceptDownloads: true });
   const page = await ctx.newPage();

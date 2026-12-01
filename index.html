@@ -536,21 +536,22 @@ function norm(d) {
 function laden() { try { return norm(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return leer(); } }
 let D = laden();
 /* aenderung = false für Dinge, die keine Daten ändern (Sicherung gespeichert, Einstellungen) */
-function speichern(aenderung = true) {
-  if (aenderung) { D.gAm = Date.now(); if (!D.offen) D.offen = D.gAm; version(); }
+function speichern(aenderung = true, fest = false) {
+  if (aenderung) { D.gAm = Date.now(); if (!D.offen) D.offen = D.gAm; version(fest); }
   try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { zeigeToast('Speichern fehlgeschlagen', false); }
   anwenden(); render();
   /* Erinnerung „nach jeder Änderung“: ein Tipp führt zum Sichern in iCloud Drive */
   if (aenderung && D.e.erinn === 'sofort') zeigeToast('Gespeichert', false, true);
 }
 /* Kopien auf dem Gerät: bei jeder Änderung eine, Änderungen innerhalb von 10 Minuten in derselben, höchstens 30.
-   Schutz vor Versehen in der App (falsch gelöscht, falsch eingelesen); bleiben auch bei „Alle Daten löschen“. */
+   Schutz vor Versehen in der App (falsch gelöscht, falsch eingelesen); bleiben auch bei „Alle Daten löschen“.
+   fest (Löschen, Einlesen, Wiederherstellen): immer eine neue Kopie, sonst ginge der Stand davor in den 10 Minuten verloren. */
 const VKEY = 'bilanz.versionen';
 function versionen() { try { const v = JSON.parse(localStorage.getItem(VKEY)); return Array.isArray(v) ? v.filter(x => x && x.t && x.d) : []; } catch (e) { return []; } }
-function version() {
+function version(fest) {
   if (!hatDaten()) return;
   const v = versionen(), jetzt = Date.now(), d = JSON.stringify({ ...D, gAm: 0, sAm: 0, offen: 0 });
-  if (v[0] && jetzt - v[0].t < 6e5) v[0] = { t: jetzt, d }; else v.unshift({ t: jetzt, d });
+  if (!fest && v[0] && jetzt - v[0].t < 6e5) v[0] = { t: jetzt, d }; else v.unshift({ t: jetzt, d });
   try { localStorage.setItem(VKEY, JSON.stringify(v.slice(0, 30))); } catch (e) {}
 }
 /* Einstellungen an der Seite anwenden */
@@ -1576,13 +1577,13 @@ dlg.addEventListener('click', e => {
       return zeichneBuchung();
     }
     if (a === 'speichern') return speichereBuchung();
-    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D[B.typ === 'p' ? 'posten' : 'buch'][B.id]; schliesse(); speichern(); return zeigeToast(B && B.ko ? 'Kosten gelöscht' : 'Einnahme gelöscht', vorher); }
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D[B.typ === 'p' ? 'posten' : 'buch'][B.id]; schliesse(); speichern(true, true); return zeigeToast(B && B.ko ? 'Kosten gelöscht' : 'Einnahme gelöscht', vorher); }
   }
   if (B.t === 'w') {
     if (a === 'wahl') { leseWert(); B.typ = t.dataset.v; return zeichneWert(); }
-    if (a === 'stweg') { leseWert(); const w = D.werte[B.id]; if (w.st.length < 2) return fehler('Der letzte Stand bleibt. Lösch sonst die ganze Position.'); const vorher = JSON.stringify(D); w.st = w.st.filter(x => x.d !== t.dataset.d); speichern(); zeichneWert(); return zeigeToast('Stand gelöscht', vorher); }
+    if (a === 'stweg') { leseWert(); const w = D.werte[B.id]; if (w.st.length < 2) return fehler('Der letzte Stand bleibt. Lösch sonst die ganze Position.'); const vorher = JSON.stringify(D); w.st = w.st.filter(x => x.d !== t.dataset.d); speichern(true, true); zeichneWert(); return zeigeToast('Stand gelöscht', vorher); }
     if (a === 'speichern') return speichereWert();
-    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.werte[B.id]; for (const g of ['posten', 'buch', 'kredite']) for (const x of Object.values(D[g])) if (x.obj === B.id) x.obj = null; schliesse(); speichern(); return zeigeToast('Position gelöscht', vorher); }
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.werte[B.id]; for (const g of ['posten', 'buch', 'kredite']) for (const x of Object.values(D[g])) if (x.obj === B.id) x.obj = null; schliesse(); speichern(true, true); return zeigeToast('Position gelöscht', vorher); }
   }
   if (B.t === 'a') {
     if (a === 'adat') { leseAbschluss(); B.d = t.dataset.v; return zeichneAbschluss(); }
@@ -1593,14 +1594,14 @@ dlg.addEventListener('click', e => {
     if (a === 'art') return blattKredit();
     if (a === 'speichern') return speichereVerb();
     if (a === 'bezahlt') { const vorher = JSON.stringify(D), x = D.verb[B.id]; x.bez = x.bez ? null : heute(); schliesse(); speichern(); return zeigeToast(x.bez ? 'Als bezahlt markiert' : 'Wieder offen', vorher); }
-    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.verb[B.id]; schliesse(); speichern(); return zeigeToast('Verbindlichkeit gelöscht', vorher); }
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.verb[B.id]; schliesse(); speichern(true, true); return zeigeToast('Verbindlichkeit gelöscht', vorher); }
   }
   if (B.t === 'k') {
     if (a === 'art') { if (t.dataset.v === 'verb') return blattVerb(); return; }
     if (a === 'wahl') { leseKredit(); B[t.dataset.f] = t.dataset.v; return zeichneKredit(); }
     if (a === 'obj') { leseKredit(); B.obj = B.obj === t.dataset.v ? null : t.dataset.v; return zeichneKredit(); }
     if (a === 'speichern') return speichereKredit();
-    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.kredite[B.id]; schliesse(); speichern(); return zeigeToast('Kredit gelöscht', vorher); }
+    if (a === 'loeschen') { const vorher = JSON.stringify(D); delete D.kredite[B.id]; schliesse(); speichern(true, true); return zeigeToast('Kredit gelöscht', vorher); }
   }
   if (B.t === 'e') {
     if (a === 'seite') { offen = {}; return blattEinst(t.dataset.v); }
@@ -1613,7 +1614,7 @@ dlg.addEventListener('click', e => {
     if (a === 'zurueck-zu') {
       const x = versionen()[+t.dataset.i]; if (!x) return;
       if (!confirm('Stand vom ' + uhrzeit(x.t) + ' wiederherstellen? Was du danach eingetragen hast, ist dann weg (bleibt aber als Kopie).')) return;
-      const vorher = JSON.stringify(D), e = D.e; D = norm(JSON.parse(x.d)); D.e = e; schliesse(); speichern(); return zeigeToast('Stand wiederhergestellt', vorher);
+      const vorher = JSON.stringify(D), e = D.e; D = norm(JSON.parse(x.d)); D.e = e; schliesse(); speichern(true, true); return zeigeToast('Stand wiederhergestellt', vorher);
     }
     if (a === 'allesweg') { if (!confirm('Wirklich alle Daten löschen? Die Kopien auf diesem Gerät bleiben, damit lässt es sich rückgängig machen.')) return; const vorher = JSON.stringify(D), e = D.e; D = leer(); D.e = e; schliesse(); speichern(); return zeigeToast('Alles gelöscht', vorher); }
   }
@@ -1664,7 +1665,7 @@ $('#datei').addEventListener('change', async e => {
     if (neu.seit < D.seit) D.seit = neu.seit;
     /* Einstellungen aus der Sicherung nur, wenn hier noch nichts eingetragen war (neues Gerät) */
     if (!JSON.parse(vorher).werte || !Object.keys(JSON.parse(vorher).werte).length) D.e = neu.e;
-    schliesse(); speichern();
+    schliesse(); speichern(true, true);
     zeigeToast('Sicherung eingelesen', vorher);
   } catch (err) { alert('Diese Datei ist keine Sicherung von Bilanz.'); }
 });

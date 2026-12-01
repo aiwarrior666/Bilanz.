@@ -153,8 +153,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   // Kopien auf dem Gerät: Position löschen, alten Stand wiederherstellen
   gleich(await ev(() => JSON.parse(localStorage.getItem('bilanz.versionen')).length >= 1), true, 'Kopien vorhanden');
   await tab('verm');
-  // die Uhr steht im Test: die letzte Kopie künstlich älter als 10 Minuten machen, sonst landet das Löschen in derselben Kopie
-  await ev(() => { const v = JSON.parse(localStorage.getItem('bilanz.versionen')); v[0].t -= 7e5; localStorage.setItem('bilanz.versionen', JSON.stringify(v)); });
+  // die Uhr steht im Test, alle Änderungen liegen in derselben Minute: Löschen und Wiederherstellen legen trotzdem je eine neue Kopie an (bis Version 14 überschrieben sie die letzte)
   await page.click('#v-verm [data-a="wert"]:has-text("Girokonto")'); await page.click('#dlg [data-b="loeschen"]');
   gleich(await ev(() => Object.keys(Bilanz.daten().werte).length), 3, 'Girokonto gelöscht');
   await page.click('[data-tab="start"]'); await seite('sich');
@@ -163,6 +162,8 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.click('#dlg [data-b="zurueck-zu"][data-i="1"]');
   gleich(await ev(() => Object.keys(Bilanz.daten().werte).length), 4, 'Stand wiederhergestellt');
   gleich(await ev(() => Bilanz.daten().e.ksort), 'name', 'Einstellungen bleiben beim Wiederherstellen');
+  // Kopien danach, die neueste zuerst: wiederhergestellt (4 Positionen), nach dem Löschen (3), vor dem Löschen (4)
+  gleich(await ev(() => JSON.parse(localStorage.getItem('bilanz.versionen')).slice(0, 3).map(x => Object.keys(JSON.parse(x.d).werte).length)), [4, 3, 4], 'Wiederherstellen: der Stand davor bleibt als Kopie');
 
   // Sicherung speichern und in leere App einlesen
   await page.click('[data-tab="start"]'); await seite('sich');
@@ -587,6 +588,11 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await auszug(), [[['2026-08-31', 10000000], ['2026-11-15', 9800000]], 9800000, 100000], 'Kredit: neue Restschuld wird ein neuer Stand, der alte bleibt');
   await p3.click('#v-kred [data-a="kredit"]:has-text("Auszug")'); await p3.fill('#f-rate', '1.100'); await p3.click('#dlg [data-b="speichern"]');
   gleich(await auszug(), [[['2026-08-31', 10000000], ['2026-11-15', 9800000]], 9800000, 110000], 'Kredit: nur die Rate geändert, kein neuer Stand');
+  /* Eine ältere Sicherung einlesen (der Kredit „Auszug“ nur mit dem Stand vom 31.8.): Der Eintrag wird ersetzt, der Stand davor (zwei Stände) bleibt als Kopie, auch in derselben Minute. */
+  const aid = await p3.evaluate(() => Object.entries(Bilanz.daten().kredite).find(x => x[1].name === 'Auszug')[0]);
+  await p3.setInputFiles('#datei', { name: 'alt.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'bilanz', daten: { kredite: { [aid]: { name: 'Auszug', rate: 100000, zins: 0, st: [{ d: '2026-08-31', v: 10000000 }] } } } })) });
+  await p3.waitForTimeout(200);
+  gleich(await p3.evaluate(id => [Bilanz.daten().kredite[id].st.length, ...JSON.parse(localStorage.getItem('bilanz.versionen')).slice(0, 2).map(x => JSON.parse(x.d).kredite[id].st.length)], aid), [1, 1, 2], 'Einlesen: der Stand davor bleibt als Kopie');
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

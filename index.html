@@ -8,8 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bilanz.">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EEF1F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#04060C" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -381,7 +381,7 @@ button{transition:transform .12s ease,opacity .15s ease}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 10;
+const VERSION = 11;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -549,7 +549,7 @@ function anwenden() {
   if (e.theme === 'system') delete r.dataset.theme; else r.dataset.theme = e.theme;
   if (e.akz === 'blau') delete r.dataset.akz; else r.dataset.akz = e.akz;
   document.body.classList.toggle('ohne-licht', !e.licht);
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = e.theme === 'system' ? (m.media.includes('dark') ? '#000000' : '#F2F2F7') : e.theme === 'dunkel' ? '#000000' : '#F2F2F7'; });
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = e.theme === 'system' ? (m.media.includes('dark') ? '#04060C' : '#EEF1F8') : e.theme === 'dunkel' ? '#04060C' : '#EEF1F8'; });
   const sicht = ['start', 'fluss', 'verm', 'kred'].filter(v => !e.aus.includes(v));
   document.querySelectorAll('.tab').forEach(b => { b.hidden = !sicht.includes(b.dataset.tab); });
   $('#tabs').style.setProperty('--n', sicht.length);

@@ -446,7 +446,7 @@ input[type="date"],input[type="month"]{min-height:46px}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 20;
+const VERSION = 21;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -541,7 +541,7 @@ const RH_K = { 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'j
    Kredit nach Plan (Version 13): art 'plan', summe, ab (Tag der Aufnahme), bis (Tag der letzten Rate), rate im Monat, zins errechnet (planZins); monatliche Termine aus kTermine.
    Kredit nach Plan aus Version 5 bis 12 (kein bis): art 'plan', summe, ab (Tag der Aufnahme), lauf und frei (Laufzeit und tilgungsfreie Zeit in Monaten), tilg 'gleich' (gleiche Tilgung) oder 'rate' (gleiche Rate);
      Zinsen und Tilgung am Quartalsende, die Restschuld rechnet die App (kTermine), Stände braucht er nicht
-   verb: offene Verbindlichkeit { name, b, d Fälligkeit, bez? Tag, an dem sie bezahlt wurde } */
+   verb: Verbindlichkeit { name, b, d Fälligkeit, bez? Tag, an dem sie bezahlt wurde } */
 const GRUPPEN = ['posten', 'buch', 'werte', 'kredite', 'verb'];
 /* Einstellungen mit Vorgaben; normE lässt nur gültige Werte durch */
 const E_STD = { theme: 'system', akz: 'blau', grund: 'graphit', licht: 1, cent: 1, verbergen: 0, start: 'start', aus: [], zLauf: 0, zSeit: 0, zArten: 1, zFluss: 1, zFrei: 1, spanne: 24, zHinw: 1, zSofort: 0, zSummen: 0, zEkq: 0, zAnt: 0, zEk: 0, zKred: 1, kredZu: 0, vSofort: 0, vEinz: 0, fKach: 1, kKach: 0, auf: ['Bargeld', 'Konto'], zahlZu: 0, zZahl: 1, zMon: 6, rend: 0, abs: 0, tilgAus: 1, jeObj: 1, jahr: 1, schaetzen: 1, ksort: 'rest', erinn: 'sofort' };
@@ -732,7 +732,7 @@ const summe = a => a.reduce((s, x) => s + x, 0);
 const geordnet = ws => ws.slice().sort((a, b) => (a[1].pos ?? 1e9) - (b[1].pos ?? 1e9));
 const vermAm = d => summe(Object.values(D.werte).map(w => wAm(w, d) ?? 0));
 const kredAm = d => summe(Object.values(D.kredite).map(k => kAm(k, d) ?? 0));
-/* offene Verbindlichkeiten zählen als Schulden, bis sie bezahlt sind */
+/* Verbindlichkeiten zählen als Schulden, bis sie bezahlt sind */
 const verbAm = d => summe(Object.values(D.verb).filter(x => !x.bez || x.bez > d).map(x => x.b));
 const schuldAm = d => kredAm(d) + verbAm(d);
 const nettoAm = d => vermAm(d) - schuldAm(d);
@@ -810,8 +810,8 @@ function abschlussFehlt() {
 }
 /* Zinsbindung: Monate bis zu ihrem Ende (negativ = abgelaufen) */
 const bindIn = k => k.bind ? mIdx(k.bind) - mIdx(monat()) : null;
-/* Zahlungen, die abgehen: dieser und die nächsten Monate (n zusammen), je Monat Kreditraten, offene Verbindlichkeiten und laufende Kosten, das Größte zuerst.
-   Monate ohne Zahlung fehlen. Offene Verbindlichkeiten aus früheren Monaten stehen unter m = '' (überfällig). */
+/* Zahlungen, die abgehen: dieser und die nächsten Monate (n zusammen), je Monat Kreditraten, unbezahlte Verbindlichkeiten und laufende Kosten, das Größte zuerst.
+   Monate ohne Zahlung fehlen. Unbezahlte Verbindlichkeiten aus früheren Monaten stehen unter m = '' (überfällig). */
 function zahlungen(n = D.e.zMon) {
   const z = [], alt = Object.entries(D.verb).filter(([, x]) => !x.bez && monat(x.d) < monat()).map(([id, x]) => ({ id, name: x.name, b: x.b, art: 'v' }));
   if (alt.length) z.push({ m: '', p: alt.sort((a, b) => b.b - a.b), S: summe(alt.map(x => x.b)) });
@@ -921,9 +921,6 @@ function renderStart() {
     /* Kredite ohne Zuordnung stehen in einer eigenen Zeile, wenn die Kredite unter den Arten stehen (zEk), sonst ginge die Summe nicht auf */
     const frei = D.e.zEk ? summe(Object.values(D.kredite).filter(k => !k.obj || !D.werte[k.obj]).map(kHeute)) : 0;
     if (frei) h += `<button class="li gr" data-a="zu" data-v="kred"><span class="n">Weitere Kredite</span><span class="s">keinem Objekt zugeordnet</span><span class="v">−${eur0(frei)}</span></button>`;
-    /* offene Verbindlichkeiten klappen auf wie eine Art (gemerkt in D.e.auf als 'verb'), die nächste Fälligkeit zuerst; ein Tipp öffnet die Verbindlichkeit */
-    const vb = Object.entries(D.verb).filter(([, x]) => !x.bez).sort((a, b) => a[1].d < b[1].d ? -1 : 1), vAuf = D.e.auf.includes('verb');
-    if (vb.length) h += `<button class="li gr" data-a="klapp" data-k="verb" aria-expanded="${vAuf}"><span class="n">Offene Verbindlichkeiten</span><span class="v">−${eur0(summe(vb.map(([, x]) => x.b)))}<i class="kl">${ICON.runter}</i></span></button>` + (vAuf ? vb.map(([id, x]) => `<button class="li unter" data-a="verb" data-id="${esc(id)}"><span class="n">${esc(x.name)}</span><span class="v">−${eur0(x.b)}</span></button>`).join('') : '');
     h += `</div>`;
   }
   /* Cashflow und Schuldenfrei */
@@ -936,8 +933,13 @@ function renderStart() {
   if (frei && frei.ende) h += `<div class="card hauch" style="--c:var(--c-kred)"><button class="li gr" data-a="zu" data-v="kred"><span class="n">Schuldenfrei</span><span class="s">Kredite in ${dauer(frei.n)}, bei gleichen Raten</span><span class="v">${mName(frei.ende).slice(0, 3)} ${frei.ende.slice(0, 4)}</span></button></div>`;
   /* Kredite (Wunsch des Nutzers, Version 18): Summe der Restschuld, aufgeklappt (Vorgabe) jeder Kredit; ein Tipp öffnet ihn */
   const ko = Object.entries(D.kredite).map(([id, k]) => [id, k, kHeute(k)]).filter(x => x[2] > 0).sort((a, b) => b[2] - a[2]);
-  if (D.e.zKred && ko.length) h += `<div class="card hauch" style="--c:var(--c-kred)"><button class="li gr" data-a="klapp" data-k="kred" aria-expanded="${!D.e.kredZu}"><span class="n">Kredite</span><span class="v">−${eur0(summe(ko.map(x => x[2])))}<i class="kl">${ICON.runter}</i></span></button>`
-    + (D.e.kredZu ? '' : ko.map(([id, k, r]) => `<button class="li unter" data-a="kredit" data-id="${esc(id)}"><span class="n">${esc(k.name)}</span><span class="v">−${eur0(r)}</span></button>`).join('')) + `</div>`;
+  /* Verbindlichkeiten direkt unter den Krediten, in derselben Karte (Wunsch des Nutzers, Version 21); klappen auf wie eine Art (gemerkt in D.e.auf als 'verb'), die nächste Fälligkeit zuerst; ein Tipp öffnet die Verbindlichkeit */
+  const vb = D.e.zKred ? Object.entries(D.verb).filter(([, x]) => !x.bez).sort((a, b) => a[1].d < b[1].d ? -1 : 1) : [], vAuf = D.e.auf.includes('verb');
+  if (D.e.zKred && (ko.length || vb.length)) h += `<div class="card hauch" style="--c:var(--c-kred)">`
+    + (ko.length ? `<button class="li gr" data-a="klapp" data-k="kred" aria-expanded="${!D.e.kredZu}"><span class="n">Kredite</span><span class="v">−${eur0(summe(ko.map(x => x[2])))}<i class="kl">${ICON.runter}</i></span></button>`
+      + (D.e.kredZu ? '' : ko.map(([id, k, r]) => `<button class="li unter" data-a="kredit" data-id="${esc(id)}"><span class="n">${esc(k.name)}</span><span class="v">−${eur0(r)}</span></button>`).join('')) : '')
+    + (vb.length ? `<button class="li gr" data-a="klapp" data-k="verb" aria-expanded="${vAuf}"><span class="n">Verbindlichkeiten</span><span class="v">−${eur0(summe(vb.map(([, x]) => x.b)))}<i class="kl">${ICON.runter}</i></span></button>` + (vAuf ? vb.map(([id, x]) => `<button class="li unter" data-a="verb" data-id="${esc(id)}"><span class="n">${esc(x.name)}</span><span class="v">−${eur0(x.b)}</span></button>`).join('') : '') : '')
+    + `</div>`;
   /* Zahlungen, die abgehen: dieser und die kommenden Monate, je Monat nur die Summe; ein Tipp klappt die einzelnen Zahlungen auf, ein Tipp auf eine Zahlung öffnet sie */
   const zs = D.e.zZahl ? zahlungen() : [];
   const AKT = { k: 'kredit', v: 'verb', o: 'posten', ob: 'buch' };
@@ -1052,7 +1054,7 @@ function renderVerm() {
 
 function renderKred() {
   const v = $('#v-kred'), ks = Object.entries(D.kredite), vs = Object.entries(D.verb);
-  if (!ks.length && !vs.length) { v.innerHTML = leerSeite('kred', 'Kredite im Blick', 'Mit Restschuld, Rate und Zinssatz, oder nach Plan: Kreditsumme, Beginn, Laufzeit und Zinssatz, dann rechnet Bilanz. die Restschuld selbst. Dazu offene Verbindlichkeiten mit Betrag und Fälligkeit.', `<div class="stack"><button class="primary" data-a="kredit">Kredit anlegen</button><button class="ghost" data-a="verb">Verbindlichkeit eintragen</button></div>`); return; }
+  if (!ks.length && !vs.length) { v.innerHTML = leerSeite('kred', 'Kredite im Blick', 'Mit Restschuld, Rate und Zinssatz, oder nach Plan: Kreditsumme, Beginn, Laufzeit und Zinssatz, dann rechnet Bilanz. die Restschuld selbst. Dazu Verbindlichkeiten mit Betrag und Fälligkeit.', `<div class="stack"><button class="primary" data-a="kredit">Kredit anlegen</button><button class="ghost" data-a="verb">Verbindlichkeit eintragen</button></div>`); return; }
   const t = heute(), m = monat(), ges = kredAm(t), f = fluss(m);
   let h = '';
   if (ks.length) h += `<div class="hero"><span class="lbl">Restschuld heute</span><span class="big">${bigEur(ges)}</span></div>`;
@@ -1094,9 +1096,9 @@ function renderKred() {
     const info = [obj ? esc(obj) : '', kommt ? 'ab ' + datKurz(k.ab) : plan ? 'nach Plan' : geschaetzt ? 'geschätzt' : l ? 'Stand ' + datKurz(l.d) : ''].filter(Boolean).join(' · ');
     h += `<button class="li" data-a="kredit" data-id="${esc(id)}"><span class="n" style="color:var(--at)">Bearbeiten</span>${info ? `<span class="s">${info}</span>` : ''}<span class="v pfeil">${ICON.rechts}</span></button></div>`;
   }
-  /* Offene Verbindlichkeiten: Betrag und Fälligkeit, die nächste zuerst; bezahlte in einer Klappzeile */
+  /* Verbindlichkeiten: Betrag und Fälligkeit, die nächste zuerst; bezahlte in einer Klappzeile */
   const offn = vs.filter(([, x]) => !x.bez).sort((a, b) => a[1].d < b[1].d ? -1 : 1), bez = vs.filter(([, x]) => x.bez).sort((a, b) => a[1].bez < b[1].bez ? 1 : -1);
-  h += `<div class="sec">Offene Verbindlichkeiten${offn.length ? `<span>${eur0(summe(offn.map(([, x]) => x.b)))}</span>` : ''}</div><div class="card">`;
+  h += `<div class="sec">Verbindlichkeiten${offn.length ? `<span>${eur0(summe(offn.map(([, x]) => x.b)))}</span>` : ''}</div><div class="card">`;
   h += offn.map(([id, x]) => { const key = 'v-' + id;
     return `<button class="li" data-fold="${key}" aria-expanded="${!!offen[key]}"><span class="n">${esc(x.name)}</span><span class="v">${eur(x.b)}<i class="kl">${ICON.runter}</i></span></button>`
       + (offen[key] ? `<button class="li unter" data-a="verb" data-id="${esc(id)}"><span class="n">${faellig(x)}</span><span class="v pfeil">${ICON.rechts}</span></button>` : ''); }).join('');
@@ -1533,7 +1535,7 @@ function speichereKredit() {
   schliesse(); speichern();
 }
 
-/* Offene Verbindlichkeit: Name, Betrag, Fälligkeit. Zählt als Schuld, bis sie bezahlt ist, und steht im Cashflow im Monat der Fälligkeit */
+/* Verbindlichkeit: Name, Betrag, Fälligkeit. Zählt als Schuld, bis sie bezahlt ist, und steht im Cashflow im Monat der Fälligkeit */
 function blattVerb(id) {
   const x = id ? D.verb[id] : null;
   B = { t: 'v', id, name: x ? x.name : '', b: x ? centFeld(x.b) : '', d: x ? x.d : '' };
@@ -1663,7 +1665,7 @@ function blattEinst(seite = '') {
     /* Übersicht: in der Reihenfolge, in der die Teile auf der Seite stehen */
     if (seite === 'start') h += `<div class="card">${schalter('zHinw', 'Hinweise', 'Zinsbindung, Überfälliges')}${schalter('zEkq', 'Eigenkapitalquote', 'unter dem Nettovermögen')}${schalter('zSeit', 'Veränderung seit dem Vormonat', 'unter dem Nettovermögen')}${schalter('zLauf', 'Verlauf des Nettovermögens', 'als Grafik')}${schalter('zSummen', 'Kacheln Vermögen und Schulden')}${schalter('zSofort', 'Kachel Sofort verfügbar', 'Bargeld und Konten, dazu mit Depots')}</div>
       <div class="card">${schalter('zArten', 'Vermögen nach Art', 'Konten, Depots, Immobilien … zum Aufklappen')}${schalter('zAnt', 'Anteil am Vermögen', 'in Prozent unter jeder Art')}${schalter('zEk', 'Kredite und Eigenkapital', 'unter Immobilien und Praxis')}</div>
-      <div class="card">${schalter('zFluss', 'Cashflow des Monats')}${schalter('zFrei', 'Schuldenfrei')}${schalter('zKred', 'Kredite', 'Restschuld je Kredit, zum Aufklappen')}${schalter('zZahl', 'Zahlungen', 'je Monat die Summe, aufgeklappt die einzelnen Zahlungen')}</div>
+      <div class="card">${schalter('zFluss', 'Cashflow des Monats')}${schalter('zFrei', 'Schuldenfrei')}${schalter('zKred', 'Kredite', 'Restschuld je Kredit und Verbindlichkeiten, zum Aufklappen')}${schalter('zZahl', 'Zahlungen', 'je Monat die Summe, aufgeklappt die einzelnen Zahlungen')}</div>
       <div class="card">${auswahl('spanne', 'Zeitraum des Verlaufs', E_WAHL.spanne)}${auswahl('zMon', 'Zahlungen zeigen für', E_WAHL.zMon)}</div>`;
     if (seite === 'verm') h += `<div class="card">${li('data-b="reihe"', 'Reihenfolge der Positionen', 'durch Ziehen ändern', '').replace('<span class="v"></span>', `<span class="v pfeil">${ICON.rechts}</span>`)}</div><div class="card">${schalter('vSofort', 'Kachel Sofort verfügbar', 'Bargeld und Konten, dazu mit Depots')}${schalter('vEinz', 'Einzelheiten', 'Datum des Stands, Veränderung, Eigenkapital')}${schalter('abs', 'Monatsabschluss', 'alle Stände in einem Blatt, in Vermögen und Kredite')}${schalter('rend', 'Rendite je Immobilie', 'Mietrendite und Rendite aufs Eigenkapital')}</div>`;
     if (seite === 'fluss') h += `<div class="card">${schalter('tilgAus', 'Tilgung abziehen', e.tilgAus ? 'Cashflow = Einnahmen − Kosten − Zinsen − Tilgung' : 'Cashflow = Einnahmen − Kosten − Zinsen; Tilgung zählt als Vermögensaufbau')}</div><div class="card">${schalter('fKach', 'Kacheln', 'Einnahmen, Kosten, Zinsen und Tilgung des Monats')}${schalter('jeObj', 'Je Objekt', 'Miete, Kosten, Zinsen und Tilgung je Immobilie und Praxis')}${schalter('jahr', 'Jahresübersicht', 'Balken je Monat und Summen fürs Jahr')}</div>`;

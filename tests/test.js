@@ -370,7 +370,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich([f.V, f.rest - vorD.rest], [1200000, -855000 - 1200000], 'Verbindlichkeit im Cashflow im Monat der Fälligkeit');
   gleich(await ev(() => Bilanz.fluss('2026-11').V), 0, 'nicht in anderen Monaten');
   let kv = await text('#v-kred');
-  pruef(kv.includes('Offene Verbindlichkeiten12.000 €Steuer12.000,00 €') && !kv.includes('fällig 10.12.'), 'Verbindlichkeit zugeklappt: nur Name und Betrag');
+  pruef(kv.includes('Verbindlichkeiten12.000 €Steuer12.000,00 €') && !kv.includes('fällig 10.12.'), 'Verbindlichkeit zugeklappt: nur Name und Betrag');
   await auf(); kv = await text('#v-kred');
   pruef(kv.includes('Steuer12.000,00 €fällig 10.12.'), 'Verbindlichkeit aufgeklappt mit Fälligkeit');
   // Zahlungen auf der Übersicht. November: Praxiskredit 2.000 + Darlehen Wohnung 1.000 + Hausgeld 250 = 3.250
@@ -386,7 +386,9 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.click('#v-start .li.unter[data-a="posten"]:has-text("Hausgeld")');
   gleich(await page.inputValue('#f-b'), '250', 'Tipp auf eine Zahlung öffnet sie');
   await page.click('#dlg [data-b="zu"]'); await page.click('#v-start [data-fold="zahl-2026-12"]');
-  pruef(sz.includes('Schulden') && sz.includes('Offene Verbindlichkeiten−12.000 €'), 'Verbindlichkeit auf der Übersicht');
+  pruef(sz.includes('Schulden') && sz.includes('Verbindlichkeiten−12.000 €'), 'Verbindlichkeit auf der Übersicht, direkt unter den Krediten');
+  // Version 21: Verbindlichkeiten in der Karte der Kredite, darunter, nicht beim Vermögen
+  gleich(await ev(() => { const v = document.querySelector('#v-start [data-k="verb"]'), k = v.closest('.card').querySelector('[data-k="kred"]'); return [!!k, !!(k && k.compareDocumentPosition(v) & 4)]; }), [true, true], 'Verbindlichkeiten in der Kreditkarte, unter den Krediten');
   // Version 16: offene Verbindlichkeiten klappen auf wie eine Art; ein Tipp auf den Eintrag öffnet ihn; aufgeklappt bleibt gemerkt
   gleich(await page.$$eval('#v-start [data-a="verb"]', x => x.length), 0, 'Verbindlichkeiten in der Vorgabe zugeklappt');
   await page.click('#v-start [data-a="klapp"][data-k="verb"]');

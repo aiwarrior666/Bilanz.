@@ -150,7 +150,12 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   pruef((await text('#v-start')).includes('•••') && !(await text('#v-start')).includes('525.000'), 'Beträge verborgen');
   await seite('darst'); await page.click('#dlg [data-k="verbergen"]'); await page.click('#dlg [data-k="theme"][data-v="hell"]'); await page.click('#dlg [data-k="akz"][data-v="gruen"]');
   gleich(await ev(() => [document.documentElement.dataset.theme, document.documentElement.dataset.akz]), ['hell', 'gruen'], 'Erscheinungsbild und Akzent');
-  await page.click('#dlg [data-k="theme"][data-v="system"]'); await zu();
+  await page.click('#dlg [data-k="theme"][data-v="system"]');
+  // Grund im dunklen Modus wie Track. v181: Graphit (Vorgabe), Nachtblau wählbar
+  const grund = () => ev(() => [getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), document.querySelector('meta[name="theme-color"][media*="dark"]').content]);
+  gleich(await grund(), ['#0A0A0B', '#0A0A0B'], 'Grund Graphit');
+  await page.click('#dlg [data-k="grund"][data-v="nacht"]'); gleich(await grund(), ['#04060C', '#04060C'], 'Grund Nachtblau');
+  await page.click('#dlg [data-k="grund"][data-v="graphit"]'); await zu();
   await seite('ber'); await page.click('#dlg [data-b="bereich"][data-v="kred"]'); await zu();
   gleich(await ev(() => [document.querySelector('[data-tab="kred"]').hidden, getComputedStyle(document.querySelector('#tabs')).getPropertyValue('--n').trim()]), [true, '3'], 'Bereich Kredite aus');
   await page.goto(URL_ + '#kred'); gleich(await ev(() => location.hash), '#start', 'ausgeschalteter Bereich öffnet nicht');

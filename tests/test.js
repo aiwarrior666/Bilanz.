@@ -24,6 +24,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   const obj = name => page.click(`#dlg [data-b="obj"]:has-text("${name}")`);
   const speichern = () => page.click('#dlg [data-b="speichern"]');
   const ev = f => page.evaluate(f);
+  // Version 19: Kredite und Verbindlichkeiten zeigen zugeklappt nur Name und Summe; auf() klappt alle auf, kredit() öffnet einen über „Bearbeiten“
+  const auf = async (p = page) => { for (let b; (b = await p.$('#v-kred [data-fold^="k-"][aria-expanded="false"], #v-kred [data-fold^="v-"][aria-expanded="false"]'));) await b.click(); };
+  const kredit = async (n, p = page) => { await auf(p); await p.click(`#v-kred .card:has([data-fold^="k-"]:has-text("${n}")) [data-a="kredit"]`); };
+  const verb = async (n, p = page) => { await auf(p); await p.click(`#v-kred [data-fold^="v-"]:has-text("${n}") + [data-a="verb"]`); };
 
   pruef((await text('#v-start')).includes('Alles auf einen Blick'), 'leere Übersicht');
 
@@ -158,7 +162,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await seite('kred'); await page.click('#dlg [data-k="schaetzen"]'); await page.click('#dlg [data-k="ksort"][data-v="name"]'); await zu();
   gleich(await kW(), 20000000, 'Restschuld wie von der Bank');
   await tab('kred');
-  gleich(await page.$$eval('#v-kred .card > .li[data-a="kredit"]:first-child .n', x => x.map(n => n.textContent)), ['Darlehen Wohnung', 'Praxiskredit'], 'nach Namen sortiert');
+  gleich(await page.$$eval('#v-kred .card > .li[data-fold^="k-"] .n', x => x.map(n => n.textContent)), ['Darlehen Wohnung', 'Praxiskredit'], 'nach Namen sortiert');
   // Einstellungen bleiben nach Neuladen
   await page.reload();
   gleich(await ev(() => [Bilanz.daten().e.schaetzen, Bilanz.daten().e.ksort]), [0, 'name'], 'Einstellungen gespeichert');
@@ -230,9 +234,12 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
 
   // Zinsbindung bis Januar 2028: in 14 Monaten; Restschuld am 31.1.2028 nach 15 Monaten ab 31.10.2026 = 192.367,31
   await tab('kred');
-  await page.click('#v-kred [data-a="kredit"]:has-text("Darlehen Wohnung")');
+  /* zugeklappt nur Name und Summe, keine Veränderung unter der Summe (Wunsch des Nutzers, Version 19) */
+  const kz = await text('#v-kred');
+  pruef(kz.includes('Darlehen Wohnung200.000 €') && !kz.includes('Rate') && !kz.includes('getilgt') && !kz.includes('seit Ende') && !kz.includes('fällig') && !kz.includes('Monatsabschluss'), 'Kredite zugeklappt: nur Name und Summe: ' + kz);
+  await kredit('Darlehen Wohnung');
   await page.fill('#f-bind', '2028-01'); await speichern();
-  const kb = await text('#v-kred');
+  await auf(); const kb = await text('#v-kred');
   pruef(kb.includes('Zinsbindung bis') && kb.includes('Januar 2028') && kb.includes('in 14 Monaten') && kb.includes('Restschuld dann etwa 192.367 €'), 'Zinsbindung im Kredit');
   await tab('start');
   pruef((await text('#v-start')).includes('Zinsbindung Darlehen Wohnung endet in 14 Monaten'), 'Hinweis Zinsbindung');
@@ -244,6 +251,9 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await tab('verm'); await page.click('#kopf');
   await page.fill('#f-name', 'Tagesgeld'); await chip('typ', 'Konto'); await page.fill('#f-v', '5000'); await page.fill('#f-d', '2026-09-30'); await speichern();
   await tab('start');
+  /* Version 19 (Wunsch des Nutzers): kein Hinweis und keine Zeile Monatsabschluss in der Vorgabe; Einstellungen → Vermögen → Monatsabschluss */
+  pruef(!(await text('#v-start')).includes('Monatsabschluss') && !(await page.$('#v-verm [data-a="abschluss"]')), 'Monatsabschluss in der Vorgabe aus');
+  await seite('verm'); await page.click('#dlg [data-k="abs"]'); await zu();
   pruef((await text('#v-start')).includes('Monatsabschluss Oktober: 1 Stand fehlt'), 'Hinweis Monatsabschluss');
   await page.click('#v-start [data-a="abschluss"]');
   pruef(await ev(() => document.activeElement.matches('#dlg .ab input')), 'Fokus im ersten Feld');
@@ -325,9 +335,9 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   f = await ev(() => Bilanz.fluss('2026-12'));
   gleich([f.Z - vorD.Z, f.T - vorD.T, f.rest - vorD.rest], [105000, 750000, -855000], 'Plan: Zinsen und Tilgung im Dezember');
   gleich(await ev(() => Bilanz.abschlussFehlt()), vorF, 'Plan: braucht keinen Monatsabschluss');
-  const kp = await text('#v-kred');
+  await auf(); const kp = await text('#v-kred');
   // getilgt 15.000 von 120.000 = 12,5 → 13 %
-  pruef(kp.includes('nach Plan') && kp.includes('Nächste Zahlung') && kp.includes('8.550,00 €') && kp.includes('1.050 € Zinsen · 7.500 € Tilgung') && kp.includes('März 2030') && kp.includes('13 % getilgt'), 'Plan im Bereich Kredite');
+  pruef(kp.includes('nach Plan') && kp.includes('Nächste Zahlung') && kp.includes('8.550,00 €') && kp.includes('1.050 € Zinsen · 7.500 € Tilgung') && kp.includes('März 2030') && kp.includes('Getilgtvon 120.000 €13 %'), 'Plan im Bereich Kredite: ' + kp);
   await page.click('#v-kred [data-a="abschluss"]');
   pruef(!(await text('#dlg')).includes('Plankredit'), 'Plan: nicht im Monatsabschluss');
   await page.click('#dlg [data-b="zu"]');
@@ -339,7 +349,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   gleich(await ev(() => { const x = Bilanz.fluss('2026-12').kred.find(k => k.name === 'Plankredit'); return [x.zins, x.tilg, x.rate]; }), [106024, 709311, 815335], 'Gleiche Rate im Dezember');
   await alt({ tilg: 'gleich' });
   // im Blatt: Enddatum aus der Laufzeit vorbelegt (15.5.2025 + 60 Monate), Hinweis auf die alte Rechnung; ohne Sichern ändert sich nichts
-  await page.click('#v-kred [data-a="kredit"]:has-text("Plankredit")');
+  await kredit('Plankredit');
   gleich([await page.inputValue('#f-bis'), (await text('#dlg')).includes('rechnet noch wie früher (Zinssatz 4 %')], ['2030-05-15', true], 'alter Plan im Blatt: Enddatum vorbelegt, Hinweis');
   await page.click('#dlg [data-b="zu"]');
   gleich((await plan()).feld, ['plan', '2025-05-15', 60, 12, 'gleich', 0], 'Plan bleibt nach dem Neuladen');
@@ -354,8 +364,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   f = await ev(() => Bilanz.fluss('2026-12'));
   gleich([f.V, f.rest - vorD.rest], [1200000, -855000 - 1200000], 'Verbindlichkeit im Cashflow im Monat der Fälligkeit');
   gleich(await ev(() => Bilanz.fluss('2026-11').V), 0, 'nicht in anderen Monaten');
-  const kv = await text('#v-kred');
-  pruef(kv.includes('Offene Verbindlichkeiten12.000 €') && kv.includes('fällig 10.12.'), 'Verbindlichkeit im Bereich Kredite');
+  let kv = await text('#v-kred');
+  pruef(kv.includes('Offene Verbindlichkeiten12.000 €Steuer12.000,00 €') && !kv.includes('fällig 10.12.'), 'Verbindlichkeit zugeklappt: nur Name und Betrag');
+  await auf(); kv = await text('#v-kred');
+  pruef(kv.includes('Steuer12.000,00 €fällig 10.12.'), 'Verbindlichkeit aufgeklappt mit Fälligkeit');
   // Zahlungen auf der Übersicht. November: Praxiskredit 2.000 + Darlehen Wohnung 1.000 + Hausgeld 250 = 3.250
   // Dezember: Steuer 12.000 + Plankredit 8.550 + 2.000 + 1.000 + 250 = 23.800
   const za = await ev(() => Bilanz.zahlungen(2).map(z => [z.m, z.S, z.p.map(x => x.name)]));
@@ -388,7 +400,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   // überfällig: Handwerker 3.000, fällig am 2.11.; steht oben in den Zahlungen und als Hinweis; „Bezahlt“ nimmt ihn aus den Schulden, im November bleibt er stehen
   await tab('kred'); await page.click('#v-kred [data-a="verb"]:not([data-id])');
   await page.fill('#f-name', 'Handwerker'); await page.fill('#f-b', '3000'); await page.fill('#f-d', '2026-11-02'); await speichern();
-  pruef((await text('#v-kred')).includes('überfällig seit 2.11.'), 'überfällig im Bereich Kredite');
+  await auf(); pruef((await text('#v-kred')).includes('überfällig seit 2.11.'), 'überfällig im Bereich Kredite');
   await tab('start');
   sz = await text('#v-start');
   pruef(sz.includes('Handwerker ist überfällig (3.000 €)'), 'Hinweis überfällig');
@@ -400,7 +412,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.click('#v-start [data-fold="zahl-alt"]');
   pruef((await text('#v-start')).includes('Überfällig500 €Alte Rechnung500 €'), 'Überfällig auf der Übersicht, aufgeklappt mit dem Eintrag');
   await page.click('#v-start [data-fold="zahl-alt"]');
-  await tab('kred'); await page.click('#v-kred [data-a="verb"]:has-text("Handwerker")'); await page.click('#dlg [data-b="bezahlt"]');
+  await tab('kred'); await verb('Handwerker'); await page.click('#dlg [data-b="bezahlt"]');
   gleich(await ev(() => [Bilanz.nettoAm('2026-11-15'), Bilanz.fluss('2026-11').V, Bilanz.zahlungen(1)[1].S]), [vorN - 10500000 - 1200000 - 50000, 300000, 325000], 'bezahlt: keine Schuld mehr, bleibt im Cashflow des Monats');
   pruef((await text('#v-kred')).includes('Bezahlt1'), 'Bezahltes in der Klappzeile');
   await page.reload();
@@ -624,7 +636,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await p3.fill('#f-summe', '10.000'); await p3.fill('#f-ab', '2026-11-01'); await p3.fill('#f-bis', '2026-12-01'); await p3.fill('#f-rate', '10.100'); await p3.click('#dlg [data-b="speichern"]');
   const neuerPlan = () => p3.evaluate(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Monatsplan'), x = Bilanz.fluss('2026-12').kred.find(y => y.name === 'Monatsplan'); return [k.art, k.ab, k.bis, k.rate, k.zins, k.lauf === undefined, x.zins, x.tilg, Bilanz.kAm(k, '2026-11-15'), Bilanz.kAm(k, '2026-12-01')]; });
   gleich(await neuerPlan(), ['plan', '2026-11-01', '2026-12-01', 1010000, 12, true, 10000, 1000000, 1000000, 0], 'neuer Plan gespeichert: Zinssatz 12 %, im Dezember 100 Zinsen und 10.000 Tilgung');
-  pruef((await p3.textContent('#v-kred')).includes('Monatsplan') && (await p3.textContent('#v-kred')).includes('12 % im Jahr'), 'neuer Plan im Bereich Kredite mit errechnetem Zinssatz');
+  await auf(p3); pruef((await p3.textContent('#v-kred')).includes('Monatsplan') && (await p3.textContent('#v-kred')).includes('12 % im Jahr'), 'neuer Plan im Bereich Kredite mit errechnetem Zinssatz');
   await p3.reload();
   gleich(await neuerPlan(), ['plan', '2026-11-01', '2026-12-01', 1010000, 12, true, 10000, 1000000, 1000000, 0], 'neuer Plan bleibt nach dem Neuladen');
   await p3.click('[data-tab="verm"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Zuletzt eingetragen'); await p3.click('#dlg [data-f="typ"][data-v="Konto"]'); await p3.fill('#f-v', '900.000'); await p3.click('#dlg [data-b="speichern"]');
@@ -636,11 +648,11 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
      Nur die Rate geändert (1.100): kein neuer Stand. */
   await p3.click('[data-tab="kred"]'); await p3.click('#kopf'); await p3.fill('#f-name', 'Auszug'); await p3.fill('#f-v', '100.000'); await p3.fill('#f-d', '2026-08-31'); await p3.fill('#f-rate', '1.000'); await p3.click('#dlg [data-b="speichern"]');
   const auszug = () => p3.evaluate(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Auszug'); return [k.st.map(x => [x.d, x.v]), Bilanz.kAm(k, '2026-11-15'), k.rate]; });
-  await p3.click('#v-kred [data-a="kredit"]:has-text("Auszug")');
+  await kredit('Auszug', p3);
   gleich(await p3.inputValue('#f-d'), '2026-11-15', 'Kredit: „Stand vom“ ist mit heute vorbelegt');
   await p3.fill('#f-v', '98.000'); await p3.click('#dlg [data-b="speichern"]');
   gleich(await auszug(), [[['2026-08-31', 10000000], ['2026-11-15', 9800000]], 9800000, 100000], 'Kredit: neue Restschuld wird ein neuer Stand, der alte bleibt');
-  await p3.click('#v-kred [data-a="kredit"]:has-text("Auszug")'); await p3.fill('#f-rate', '1.100'); await p3.click('#dlg [data-b="speichern"]');
+  await kredit('Auszug', p3); await p3.fill('#f-rate', '1.100'); await p3.click('#dlg [data-b="speichern"]');
   gleich(await auszug(), [[['2026-08-31', 10000000], ['2026-11-15', 9800000]], 9800000, 110000], 'Kredit: nur die Rate geändert, kein neuer Stand');
   /* Eine ältere Sicherung einlesen (der Kredit „Auszug“ nur mit dem Stand vom 31.8.): Der Eintrag wird ersetzt, der Stand davor (zwei Stände) bleibt als Kopie, auch in derselben Minute. */
   const aid = await p3.evaluate(() => Object.entries(Bilanz.daten().kredite).find(x => x[1].name === 'Auszug')[0]);
@@ -686,8 +698,23 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await p4.fill('#f-ende', '2027-06'); await p4.click('#dlg [data-b="speichern"]');
   gleich([err4, await p4.evaluate(() => Object.values(Bilanz.daten().kredite).filter(k => ['Quartal', 'Endfällig'].includes(k.name)).map(k => [k.name, k.rate, k.rh || 1, k.q ?? null, k.endf || 0, k.ende || null]))],
     ['Bitte den Monat der Rückzahlung eintragen.', [['Quartal', 300000, 3, 0, 0, null], ['Endfällig', 0, 1, null, 1, '2027-06']]], 'Blatt: Rate alle 3 Monate und endfällig');
-  const kv4 = await p4.textContent('#v-kred');
+  await auf(p4); const kv4 = await p4.textContent('#v-kred');
   pruef(kv4.includes('Rate alle 3 Monate') && kv4.includes('nächste im Januar: 1.000 € Zinsen · 2.000 € Tilgung') && kv4.includes('Zinsen im Monat') && kv4.includes('Rückzahlung 50.000 € · noch 875 € Zinsen bis dahin'), 'Kredite: Rate alle 3 Monate und endfällig: ' + kv4);
+  /* Version 19, feste Tilgung (Rate rechnet die App): Restschuld 100.000 heute, alle 3 Monate (Mär · Jun · Sep · Dez), Tilgung 2.000, 4 %.
+     Dezember: Zinsen 100.000 × 4 % ÷ 4 = 1.000, Rate 3.000; März 2027: 98.000 × 1 % = 980, Rate 2.980.
+     Schuldenfrei nach 100.000 ÷ 2.000 = 50 Zahlungen: Dez 2026 + 49 Quartale = März 2039 (148 Monate ab Nov 2026);
+     Zinsen 1 % × (50 × 100.000 − 2.000 × (0 + 1 + … + 49)) = 1 % × (5.000.000 − 2.450.000) = 25.500 */
+  await p4.click('#kopf'); await p4.fill('#f-name', 'Feste Tilgung'); await p4.fill('#f-v', '100000'); await c4('endf', 't'); await c4('rh', '3');
+  pruef((await p4.textContent('#dlg')).includes('Tilgung alle 3 Monate'), 'Blatt: Feld heißt Tilgung');
+  await p4.click('#dlg [data-b="speichern"]');
+  const err5 = await p4.textContent('#dlg .err');
+  await p4.fill('#f-rate', '2.000'); await p4.fill('#f-zins', '4'); await p4.click('#dlg [data-b="speichern"]');
+  gleich([err5, await p4.evaluate(() => { const k = Object.values(Bilanz.daten().kredite).find(x => x.name === 'Feste Tilgung'), m = x => { const y = Bilanz.fluss(x).kred.find(z => z.name === 'Feste Tilgung'); return y && [y.zins, y.tilg, y.rate]; }; return [k.tf, k.rate, m('2026-11'), m('2026-12'), m('2027-03'), Bilanz.kPlan(k), Bilanz.kAm(k, '2027-04-01', true)]; })],
+    ['Bitte die Tilgung eintragen.', [200000, 0, undefined, [100000, 200000, 300000], [98000, 200000, 298000], { n: 148, z: 2550000, ende: '2039-03' }, 9600000]], 'feste Tilgung: Rate aus Zinsen und Tilgung, sinkt');
+  await auf(p4); const kv5 = await p4.textContent('#v-kred');
+  pruef(kv5.includes('feste Tilgung · nächste im Dezember: 1.000 € Zinsen · 2.000 € Tilgung3.000,00 €') && kv5.includes('März 2039'), 'Kredite: feste Tilgung mit nächster Rate: ' + kv5);
+  await kredit('Feste Tilgung', p4);
+  gleich([await p4.getAttribute('#dlg [data-f="endf"][data-v="t"]', 'aria-pressed'), await p4.inputValue('#f-rate')], ['true', '2.000'], 'Blatt: feste Tilgung wieder da');
   await p4.context().close();
   await p2.context().close(); await p3.context().close();
   await browser.close();

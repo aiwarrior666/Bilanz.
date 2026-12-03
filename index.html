@@ -295,6 +295,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0}
 
 .toast{position:fixed;left:0;right:0;bottom:calc(74px + var(--unten));margin:0 auto;width:max-content;max-width:calc(100% - 32px);z-index:20;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);font-size:13.5px;font-weight:500;box-shadow:var(--rand),0 6px 24px rgba(0,0,0,.3)}
 .toast[hidden]{display:none}
+dialog>.toast{position:sticky;top:10px;bottom:auto;height:46px;margin:0 auto -46px}
 .toast button{border:0;border-radius:999px;background:var(--fill);color:var(--at);font-weight:600;padding:7px 12px}
 .ver{color:var(--muted);font-size:12px;text-align:center}
 /* Einstellungen wie in iOS: Zeilen mit Schalter, Wahl als Chips, Unterseiten mit „‹ Einstellungen“ */
@@ -446,7 +447,7 @@ input[type="date"],input[type="month"]{min-height:46px}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 21;
+const VERSION = 22;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -507,7 +508,6 @@ const ICON = {
   runter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   fluss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5"/></svg>',
-  flagge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   schild: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z"/></svg>',
   pinsel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>',
   leiste: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="14" width="18" height="6" rx="3"/><path d="M7 4h10M7 9h10"/></svg>',
@@ -529,7 +529,6 @@ const KAT_KOST = ['Hausgeld', 'Grundsteuer', 'Instandhaltung', 'Versicherung', '
 const TYPEN = ['Bargeld', 'Konto', 'Depot', 'Immobilie', 'Praxis', 'Offen', 'Sonstiges'];
 const TYP_NAME = { Bargeld: 'Bargeld', Konto: 'Konten', Depot: 'Depots & ETF', Immobilie: 'Immobilien', Praxis: 'Praxis', Offen: 'Offene Posten', Sonstiges: 'Sonstiges' };
 const TYP_CHIP = { Bargeld: 'Bargeld', Konto: 'Konto', Depot: 'Depot / ETF', Immobilie: 'Immobilie', Praxis: 'Praxis', Offen: 'Offene Posten', Sonstiges: 'Sonstiges' };
-const TYP_FARBE = { Bargeld: 'color-mix(in srgb,var(--c-verm) 45%,var(--at))', Konto: 'var(--at)', Depot: 'var(--c-verm)', Immobilie: 'var(--c-fluss)', Praxis: 'var(--c-kred)', Offen: 'color-mix(in srgb,var(--c-kred) 50%,var(--mid))', Sonstiges: 'var(--mid)' };
 const OBJ_TYPEN = ['Immobilie', 'Praxis'];   // diesen Positionen lassen sich Einnahmen und Kredite zuordnen
 const RH = { 0: 'Einmalig', 1: 'Monatlich', 3: 'Vierteljährlich', 12: 'Jährlich' };
 const RH_K = { 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'jährlich' };
@@ -600,7 +599,10 @@ let D = laden();
 function speichern(aenderung = true, fest = false) {
   if (aenderung) { D.gAm = Date.now(); if (!D.offen) D.offen = D.gAm; version(fest); }
   /* die Meldung kommt nach denen des Aufrufers („Gespeichert“, „… gelöscht“), sonst überdecken sie den Fehler */
-  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { setTimeout(() => zeigeToast('Speichern fehlgeschlagen', false)); }
+  /* Speicher voll: die Daten gehen vor, die älteren Kopien weichen (die drei neuesten bleiben) */
+  try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {
+    try { localStorage.setItem(VKEY, JSON.stringify(versionen().slice(0, 3))); localStorage.setItem(KEY, JSON.stringify(D)); } catch (e2) { setTimeout(() => zeigeToast('Speichern fehlgeschlagen', false)); }
+  }
   anwenden(); render();
   /* Erinnerung „nach jeder Änderung“: ein Tipp führt zum Sichern in iCloud Drive */
   if (aenderung && D.e.erinn === 'sofort') zeigeToast('Gespeichert', false, true);
@@ -713,8 +715,11 @@ function kPlan(k) {
     const ende = monat(off[off.length - 1].d);
     return { n: mIdx(ende) - mIdx(monat()), z: summe(off.map(t => t.zins)), ende };
   }
-  let B = kHeute(k);
-  if (B <= 0) return { n: 0, z: 0 };
+  /* endfällig, der Monat der Rückzahlung ist vorbei und es ist noch etwas offen: kein „schuldenfrei“, die Ansichten weisen darauf hin */
+  if (rueckUeber(k)) return null;
+  /* immer von der geschätzten Restschuld aus, wie die Raten im Cashflow, auch wenn „Restschuld schätzen“ aus ist (bis Version 21 zählten dann die Monate seit dem Stand doppelt) */
+  let B = kAm(k, heute(), true) ?? 0;
+  if (B <= 0) return kHeute(k) > 0 ? { n: 0, z: 0, ende: monat() } : { n: 0, z: 0 };
   if (!k.endf && !k.tf && (!k.rate || k.rate <= Math.round(B * k.zins * (k.rh || 1) / 1200))) return null;
   /* die nächste Rate fällt am Monatstag des letzten Stands an (wie in kAm und im Cashflow), also oft noch in diesem Monat; weiter von den schon abgezogenen Raten an */
   const s = k.st.filter(x => x.d <= heute()).pop();
@@ -808,6 +813,8 @@ function abschlussFehlt() {
   const alle = [...Object.values(D.werte).filter(w => w.typ === 'Konto' || w.typ === 'Depot'), ...Object.values(D.kredite).filter(k => !istPlan(k) && kHeute(k) > 0)];
   return alle.filter(x => !x.st.length || x.st[x.st.length - 1].d < grenze).length;
 }
+/* endfälliger Kredit, dessen Rückzahlung fällig war und der noch offen ist */
+const rueckUeber = k => !!k.endf && k.ende < monat() && kHeute(k) > 0;
 /* Zinsbindung: Monate bis zu ihrem Ende (negativ = abgelaufen) */
 const bindIn = k => k.bind ? mIdx(k.bind) - mIdx(monat()) : null;
 /* Zahlungen, die abgehen: dieser und die nächsten Monate (n zusammen), je Monat Kreditraten, unbezahlte Verbindlichkeiten und laufende Kosten, das Größte zuerst.
@@ -856,7 +863,7 @@ function linieSVG(werte, marken) {
 /* ---------- Ansichten ---------- */
 let ansicht = 'start', mSel = monat(), offen = {};
 const TITEL = { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite' };
-const fold = (key, titel, n, inhalt) => `<button class="fold" data-fold="${key}" aria-expanded="${!!offen[key]}">${titel}<span>${n}${ICON.runter}</span></button>${offen[key] ? inhalt : ''}`;
+const fold = (key, titel, n, inhalt) => `<button class="fold" data-fold="${esc(key)}" aria-expanded="${!!offen[key]}">${titel}<span>${n}${ICON.runter}</span></button>${offen[key] ? inhalt : ''}`;
 const li = (attr, n, s, v, w = '', extra = '') => `<button class="li" ${attr}><span class="n">${n}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="v">${v}</span>${w ? `<span class="w">${w}</span>` : ''}${extra}</button>`;
 const leerSeite = (ic, titel, text, knoepfe) => `<div class="empty"><div class="e-ic">${ICON[ic]}</div><h2>${titel}</h2><p>${text}</p>${knoepfe}</div>`;
 const vglZeile = (dif, vm, gutWennFaellt, vorn = '') => `<span class="sub">${vorn}<b class="${farbe(gutWennFaellt ? -dif : dif)}">${signed(dif)}</b> seit Ende ${mName(vm)}</span>`;
@@ -883,6 +890,7 @@ function renderStart() {
   if (backupFaellig()) hw.push(`<div class="hinweis"><span>${D.sAm ? 'Änderungen seit ' + datKurz(tagStr(new Date(D.sAm))) + ' nicht gesichert' : 'Noch keine Sicherung gespeichert'}</span><button data-a="sichern">Jetzt sichern</button></div>`);
   if (D.e.zHinw) {
     for (const [id, k] of Object.entries(D.kredite)) {
+      if (rueckUeber(k)) hw.push(`<div class="hinweis"><span>Rückzahlung ${esc(k.name)} war im ${mVoll(k.ende)} fällig</span><button data-a="kredit" data-id="${esc(id)}">Eintragen</button></div>`);
       const n = bindIn(k);
       if (n == null || n > 24 || kHeute(k) <= 0) continue;
       hw.push(`<div class="hinweis"><span>Zinsbindung ${esc(k.name)} ${n < 0 ? 'ist abgelaufen' : n === 0 ? 'endet diesen Monat' : 'endet in ' + inM(n)}</span><button data-a="kredit" data-id="${esc(id)}">${n < 0 ? 'Eintragen' : 'Ansehen'}</button></div>`);
@@ -1066,10 +1074,10 @@ function renderKred() {
     const rest = kHeute(k), p = kPlan(k), l = k.st[k.st.length - 1];
     const obj = k.obj && D.werte[k.obj] ? D.werte[k.obj].name : '';
     /* „geschätzt“: seit dem letzten Stand aus der Bank sind volle Monate vergangen, die Raten sind abgezogen */
-    const geschaetzt = l && monateZw(l.d, t) > 0, plan = istPlan(k), kommt = plan && k.ab > t;
+    const geschaetzt = D.e.schaetzen && l && monateZw(l.d, t) > 0, plan = istPlan(k), kommt = plan && k.ab > t;
     /* zugeklappt nur Name und offene Summe (Wunsch des Nutzers, Version 19); ein Tipp klappt die Einzelheiten auf, „Bearbeiten“ öffnet den Kredit */
     const key = 'k-' + id;
-    h += `<div class="card"><button class="li" data-fold="${key}" aria-expanded="${!!offen[key]}"><span class="n">${esc(k.name)}</span><span class="v">${eur0(kommt ? k.summe : rest)}<i class="kl">${ICON.runter}</i></span></button>`;
+    h += `<div class="card"><button class="li" data-fold="${esc(key)}" aria-expanded="${!!offen[key]}"><span class="n">${esc(k.name)}</span><span class="v">${eur0(kommt ? k.summe : rest)}<i class="kl">${ICON.runter}</i></span></button>`;
     if (!offen[key]) { h += `</div>`; continue; }
     if (plan) {
       /* nach Plan: die nächste Zahlung am Quartalsende, davor Zinssatz und Art der Tilgung */
@@ -1090,6 +1098,7 @@ function renderKred() {
     if (bn != null && (rest > 0 || kommt)) h += bn < 0 ? `<button class="li" data-a="kredit" data-id="${esc(id)}"><span class="n neg">Zinsbindung abgelaufen</span><span class="s">seit ${mVoll(k.bind)}: neuen Zinssatz und Rate eintragen</span><span class="v pfeil">${ICON.rechts}</span></button>`
       : `<div class="li ruhig"><span class="n">Zinsbindung bis</span><span class="s">Restschuld dann etwa ${eur0(kAm(k, monatsEnde(k.bind), true) ?? 0)}</span><span class="v">${mVoll(k.bind)}</span><span class="w ${bn <= 24 ? 'warn' : ''}" style="${bn <= 24 ? '' : 'color:var(--muted);'}font-weight:${bn <= 24 ? 600 : 500}">${bn === 0 ? 'endet diesen Monat' : 'in ' + inM(bn)}</span></div>`;
     if (rest > 0 || kommt) h += p ? `<div class="li ruhig"><span class="n">Schuldenfrei</span><span class="s">${k.endf ? 'Rückzahlung ' + eur0(rest) + ' · ' : ''}noch ${eur0(p.z)} Zinsen bis dahin</span><span class="v">${mVoll(p.ende)}</span><span class="w" style="color:var(--muted);font-weight:500">in ${dauer(p.n)}</span></div>`
+      : rueckUeber(k) ? `<button class="li" data-a="kredit" data-id="${esc(id)}"><span class="n neg">Rückzahlung überfällig</span><span class="s">seit ${mVoll(k.ende)}: neuen Stand oder neuen Monat eintragen</span><span class="v pfeil">${ICON.rechts}</span></button>`
       : `<div class="li ruhig"><span class="n neg">Die Rate deckt die Zinsen nicht</span><span class="v"></span></div>`;
     else h += `<div class="li ruhig"><span class="n pos">Abbezahlt</span><span class="v"></span></div>`;
     if (k.summe) h += `<div class="li ruhig"><span class="n">Getilgt</span><span class="s">von ${eur0(k.summe)}</span><span class="v">${prozent(Math.max(0, k.summe - rest), k.summe)} %</span><div class="bar"><i style="width:${Math.min(100, Math.max(0, (k.summe - rest) * 100 / k.summe))}%"></i></div></div>`;
@@ -1100,7 +1109,7 @@ function renderKred() {
   const offn = vs.filter(([, x]) => !x.bez).sort((a, b) => a[1].d < b[1].d ? -1 : 1), bez = vs.filter(([, x]) => x.bez).sort((a, b) => a[1].bez < b[1].bez ? 1 : -1);
   h += `<div class="sec">Verbindlichkeiten${offn.length ? `<span>${eur0(summe(offn.map(([, x]) => x.b)))}</span>` : ''}</div><div class="card">`;
   h += offn.map(([id, x]) => { const key = 'v-' + id;
-    return `<button class="li" data-fold="${key}" aria-expanded="${!!offen[key]}"><span class="n">${esc(x.name)}</span><span class="v">${eur(x.b)}<i class="kl">${ICON.runter}</i></span></button>`
+    return `<button class="li" data-fold="${esc(key)}" aria-expanded="${!!offen[key]}"><span class="n">${esc(x.name)}</span><span class="v">${eur(x.b)}<i class="kl">${ICON.runter}</i></span></button>`
       + (offen[key] ? `<button class="li unter" data-a="verb" data-id="${esc(id)}"><span class="n">${faellig(x)}</span><span class="v pfeil">${ICON.rechts}</span></button>` : ''); }).join('');
   h += `<button class="li" data-a="verb"><span class="n" style="color:var(--at)">Verbindlichkeit eintragen</span><span class="v"></span></button>`;
   if (bez.length) h += fold('bez', 'Bezahlt', bez.length, bez.map(([id, x]) => li(`data-a="verb" data-id="${esc(id)}"`, esc(x.name), 'bezahlt am ' + datKurz(x.bez), eur(x.b))).join(''));
@@ -1237,7 +1246,9 @@ const dlg = $('#dlg');
 let B = null;   // Zustand des offenen Blatts
 function oeffne(html, fokus) {
   dlg.classList.remove('zu');
+  const t = dlg.querySelector('#toast');   // eine Meldung, die gerade im Blatt steht (zeigeToast), bleibt beim Neuzeichnen
   dlg.innerHTML = `<div class="sh"><div class="griff"></div>${html}</div>`;
+  if (t) dlg.prepend(t);
   if (!dlg.open) {
     dlg.showModal();
     // nur beim Öffnen, nicht beim Neuzeichnen eines offenen Blatts: Der Inhalt wird scharf und setzt sich
@@ -1254,7 +1265,7 @@ function schliesse() {
   dlg.classList.add('zu');
   setTimeout(() => { dlg.classList.remove('zu'); dlg.close(); }, 150);
 }
-dlg.addEventListener('close', () => { B = null; });
+dlg.addEventListener('close', () => { B = null; const t = dlg.querySelector('#toast'); if (t) document.body.append(t); });
 dlg.addEventListener('cancel', e => { e.preventDefault(); schliesse(); });
 dlg.addEventListener('click', e => { if (e.target === dlg) schliesse(); });
 /* Blatt am Griff nach unten wegziehen (Entwurf „Aurora“): Der Griff tut, was er zeigt. Nur vom Griff und vom Kopf des Blatts aus, nie aus den Feldern heraus
@@ -1361,6 +1372,8 @@ function speichereBuchung() {
   schliesse(); speichern();
 }
 
+/* Ein Stand mit Datum in der Zukunft (Tippfehler im Jahr) zählte heute nicht: Kredit mit 0 € Schulden. Seit Version 22 abgelehnt; ein älterer solcher Stand wird durch den nächsten Stand ersetzt. */
+const ZUKUNFT = 'Das Datum liegt in der Zukunft.', spaeter = x => x.d > heute();
 /* Position im Vermögen */
 function blattWert(id) {
   const w = id ? D.werte[id] : null, l = w && w.st[w.st.length - 1];
@@ -1391,10 +1404,11 @@ function speichereWert() {
   const v = leseEur(B.v), d = istTag(B.d) ? B.d : heute();
   if (!B.id && v == null) return fehler('Bitte den aktuellen Wert eintragen.');
   if (v == null && String(B.v ?? '').trim()) return fehler('Der Wert sieht nicht wie ein Betrag aus.');
+  if (d > heute()) return fehler(ZUKUNFT);
   const w = B.id ? D.werte[B.id] : { name, typ: B.typ, st: [] };
   w.name = name; w.typ = B.typ;
   /* neuer Stand nur, wenn sich etwas geändert hat oder der Betrag neu getippt wurde (derselbe Wert bestätigt); derselbe Tag ersetzt */
-  if (v != null && (v !== B.v0 || B.getippt || d !== heute() || !w.st.length)) w.st = w.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (v != null && (v !== B.v0 || B.getippt || d !== heute() || !w.st.length || w.st.some(spaeter))) w.st = w.st.filter(x => x.d !== d && !spaeter(x)).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
   const id = B.id || uid();
   D.werte[id] = w;
   /* wird aus einer Immobilie ein Konto, verlieren Einnahmen und Kredite ihre Zuordnung */
@@ -1489,7 +1503,7 @@ function zeichneKredit(fokus) {
     h += `<p class="note">Die Rate wird jeden Monat fällig, zuerst einen Monat nach der Aufnahme. Den Zinssatz rechnet die App aus Summe, Laufzeit und Rate; die letzte Rate nimmt den Rest.${k && istPlan(k) && !k.bis ? ' Dieser Kredit rechnet noch wie früher (Zinssatz ' + zinsTxt(k.zins) + ', fällig am Quartalsende). Mit der Rate im Monat rechnet er nach dem Sichern wie hier beschrieben.' : ''}</p>`;
   } else {
     h += `<div class="duo"><label class="fld"><span>Restschuld</span><input id="f-v" class="gross" type="text" inputmode="decimal" autocomplete="off" placeholder="0 €" value="${esc(B.v)}"></label><label class="fld"><span>Stand vom</span><input id="f-d" type="date" value="${esc(B.d)}"></label></div>`;
-    if (k && !istPlan(k) && k.st.length && monateZw(k.st[k.st.length - 1].d, heute()) > 0) h += `<p class="note">Heute geschätzt: ${eur(kHeute(k))}. Trag den Stand aus dem Kontoauszug ein, wenn du ihn hast.</p>`;
+    if (k && !istPlan(k) && D.e.schaetzen && k.st.length && monateZw(k.st[k.st.length - 1].d, heute()) > 0) h += `<p class="note">Heute geschätzt: ${eur(kHeute(k))}. Trag den Stand aus dem Kontoauszug ein, wenn du ihn hast.</p>`;
     /* feste Rate, feste Tilgung (Version 19) oder endfällig (nur Zinsen); Rate jeden Monat oder alle 3 Monate (Wunsch des Nutzers, Version 18) */
     const endf = B.endf === '1', tf = B.endf === 't';
     h += `<div class="fld"><span>Tilgung</span>${chips('endf', ['', 't', '1'], B.endf, x => ({ '': 'Feste Rate', t: 'Feste Tilgung', 1: 'Endfällig, nur Zinsen' })[x])}</div>`;
@@ -1519,13 +1533,17 @@ function speichereKredit() {
   } else {
     const v = leseEur(B.v), rate = leseEur(B.rate) ?? 0, zins = leseZins(B.zins), sum = leseEur(B.summe), d = istTag(B.d) ? B.d : heute();
     if (v == null || v < 0) return fehler('Bitte die Restschuld eintragen.');
+    if (d > heute()) return fehler(ZUKUNFT);
+    if (leseEur(B.rate) == null && String(B.rate ?? '').trim()) return fehler('Die Rate sieht nicht wie ein Betrag aus.');
     if (zins == null) return fehler('Der Zinssatz sieht falsch aus (z. B. 3,5).');
     if (rate < 0) return fehler('Die Rate kann nicht negativ sein.');
     const endf = B.endf === '1', tf = B.endf === 't', rh = B.rh === '3' ? 3 : 1;
     if (endf && !istMon(B.ende)) return fehler('Bitte den Monat der Rückzahlung eintragen.');
     if (tf && !rate) return fehler('Bitte die Tilgung eintragen.');
     /* wie bei den Positionen: das Datum ist mit heute vorbelegt, ein neuer Stand entsteht nur, wenn sich etwas geändert hat; derselbe Tag ersetzt */
-    if (v !== B.v0 || B.getippt || d !== heute() || !k.st.length) k.st = k.st.filter(x => x.d !== d).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
+    /* shortcut: Eine neue Rate oder ein neuer Zins rechnen rückwirkend ab dem letzten Stand (gut, wenn man einen Fehler berichtigt; nach dem Ende einer Zinsbindung gehört der Stand vom Auszug dazu).
+       Genau wird das erst mit einem Verlauf der Raten wie hist bei den Einnahmen. */
+    if (v !== B.v0 || B.getippt || d !== heute() || !k.st.length || k.st.some(spaeter)) k.st = k.st.filter(x => x.d !== d && !spaeter(x)).concat({ d, v }).sort((a, b) => a.d < b.d ? -1 : 1);
     Object.assign(k, { art: null, rate: endf || tf ? 0 : rate, zins, summe: sum && sum > 0 ? sum : null }, gemeinsam); for (const f of ['bis', 'rh', 'q', 'endf', 'ende', 'tf']) delete k[f];
     if (rh === 3) Object.assign(k, { rh, q: +B.q });
     if (endf) Object.assign(k, { endf: 1, ende: B.ende });
@@ -1678,6 +1696,7 @@ function blattEinst(seite = '') {
 function setzeE(k, v) { D.e[k] = v; D.e = normE(D.e); speichern(false); blattEinst(B.seite); }
 
 dlg.addEventListener('click', e => {
+  if (dlg.classList.contains('zu')) return;   // das Blatt geht gerade zu: Ein zweiter Tipp auf „Speichern“ legte den Eintrag sonst doppelt an
   const f = e.target.closest('[data-fold]');
   if (f && B && B.t === 'e') { offen[f.dataset.fold] = !offen[f.dataset.fold]; return blattEinst(B.seite); }
   const t = e.target.closest('[data-b]'); if (!t || !B) return;
@@ -1731,7 +1750,7 @@ dlg.addEventListener('click', e => {
     if (a === 'zurueck-zu') {
       const x = versionen()[+t.dataset.i]; if (!x) return;
       if (!confirm('Stand vom ' + uhrzeit(x.t) + ' wiederherstellen? Was du danach eingetragen hast, ist dann weg (bleibt aber als Kopie).')) return;
-      const vorher = JSON.stringify(D), e = D.e; D = norm(JSON.parse(x.d)); D.e = e; schliesse(); speichern(true, true); return zeigeToast('Stand wiederhergestellt', vorher);
+      const vorher = JSON.stringify(D), e = D.e, sAm = D.sAm; D = norm(JSON.parse(x.d)); D.e = e; D.sAm = sAm; schliesse(); speichern(true, true); return zeigeToast('Stand wiederhergestellt', vorher);
     }
     if (a === 'allesweg') { if (!confirm('Wirklich alle Daten löschen? Die Kopien auf diesem Gerät bleiben, damit lässt es sich rückgängig machen.')) return; const vorher = JSON.stringify(D), e = D.e; D = leer(); D.e = e; schliesse(); speichern(); return zeigeToast('Alles gelöscht', vorher); }
   }
@@ -1793,10 +1812,12 @@ let toastZeit = 0;
 /* vorher: Stand für „Rückgängig“; sichernKnopf: statt dessen „Sichern“ (Erinnerung nach jeder Änderung) */
 function zeigeToast(text, vorher, sichernKnopf) {
   const t = $('#toast'), k = $('#toast-b');
+  /* Ein offenes Blatt verdeckt und sperrt alles dahinter: Die Meldung steht dann oben im Blatt (bis Version 21 lag sie unsichtbar dahinter, „Rückgängig“ war nicht zu tippen) */
+  if (dlg.open && !dlg.classList.contains('zu')) dlg.prepend(t);
   $('#toast-t').textContent = text;
   k.hidden = !vorher && !sichernKnopf;
   k.textContent = vorher ? 'Rückgängig' : 'In iCloud sichern';
-  k.onclick = vorher ? () => { const e = D.e; D = norm(JSON.parse(vorher)); D.e = e; t.hidden = true; speichern(); } : () => { t.hidden = true; sichern(); };
+  k.onclick = vorher ? () => { const e = D.e; D = norm(JSON.parse(vorher)); D.e = e; t.hidden = true; speichern(); if (B && B.t === 'w') blattWert(B.id); } : () => { t.hidden = true; sichern(); };
   t.hidden = false;
   clearTimeout(toastZeit);
   toastZeit = setTimeout(() => { t.hidden = true; }, vorher || sichernKnopf ? 5000 : 2200);

@@ -723,6 +723,70 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await kredit('Feste Tilgung', p4);
   gleich([await p4.getAttribute('#dlg [data-f="endf"][data-v="t"]', 'aria-pressed'), await p4.inputValue('#f-rate')], ['true', '2.000'], 'Blatt: feste Tilgung wieder da');
   await p4.context().close();
+  /* ---------- Version 22: Befunde der Prüfung vom 3.12.2026 ---------- */
+  const mit = async (daten, bewegung = false) => { const s = await fenster(bewegung); await s.evaluate(d => { localStorage.clear(); localStorage.setItem('bilanz.v1', JSON.stringify(d)); }, daten); await s.reload(); return s; };
+  const K = (p, f, ...a) => p.evaluate(([f, a]) => { const k = Bilanz.daten().kredite; return new Function('k', 'Bilanz', 'a', 'return ' + f)(k, Bilanz, a); }, [f, a]);
+  /* Doppeltipp auf „Speichern“, solange das Blatt zugeht (0,15 s, nur mit Bewegung): bleibt ein Eintrag */
+  const p5 = await mit({}, true);
+  await p5.click('[data-tab="fluss"]'); await p5.click('#kopf'); await p5.fill('#f-b', '1000'); await p5.dblclick('#dlg [data-b="speichern"]'); await p5.waitForTimeout(300);
+  await p5.click('[data-tab="kred"]'); await p5.click('#kopf'); await p5.fill('#f-name', 'K'); await p5.fill('#f-v', '1000'); await p5.fill('#f-rate', '100'); await p5.press('#f-rate', 'Enter'); await p5.keyboard.press('Enter'); await p5.waitForTimeout(300);
+  gleich(await p5.evaluate(() => [Object.keys(Bilanz.daten().posten).length, Object.keys(Bilanz.daten().kredite).length]), [1, 1], 'Doppeltipp auf Speichern: ein Eintrag');
+  await p5.context().close();
+  /* Kennungen aus einer eingelesenen Sicherung kommen nie ungeschützt in die Seite; die Zeile klappt trotzdem auf */
+  const p6 = await mit({ kredite: { 'x" onclick="window.X1=1': { name: 'K', rate: 100, zins: 0, st: [{ d: '2026-10-31', v: 1000 }] } }, verb: { 'y"><img src=x onerror="window.X2=1">': { name: 'V', b: 100, d: '2026-12-01' } } });
+  await p6.click('[data-tab="kred"]'); await p6.click('#v-kred [data-fold^="k-"]'); await p6.click('#v-kred [data-fold^="v-"]'); await p6.waitForTimeout(100);
+  gleich(await p6.evaluate(() => [window.X1 ?? null, window.X2 ?? null, document.querySelectorAll('#v-kred img').length, document.querySelectorAll('#v-kred [data-fold][aria-expanded="true"]').length]), [null, null, 0, 2], 'Kennung aus der Sicherung bleibt Text');
+  await p6.context().close();
+  /* Meldung bei offenem Blatt: steht im Blatt und lässt sich tippen. Konto mit zwei Ständen, den neuesten löschen, „Rückgängig“ bringt ihn zurück (auch im Verlauf des Blatts) */
+  const p7 = await mit({ werte: { a: { name: 'Konto', typ: 'Konto', st: [{ d: '2026-09-30', v: 100000 }, { d: '2026-10-31', v: 200000 }] } } });
+  await p7.click('[data-tab="verm"]'); await p7.click('#v-verm [data-a="wert"]'); await p7.click('#dlg [data-b="stweg"]');
+  const oben = () => p7.evaluate(() => { const b = document.querySelector('#toast-b'), q = b.getBoundingClientRect(), el = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return el && el.id; });
+  gleich([await p7.textContent('#toast-t'), await oben(), await p7.evaluate(() => Bilanz.daten().werte.a.st.length)], ['Stand gelöscht', 'toast-b', 1], 'Meldung steht im offenen Blatt');
+  await p7.click('#toast-b');
+  gleich([await p7.evaluate(() => Bilanz.daten().werte.a.st.length), await p7.$$eval('#dlg .verlauf .li', x => x.length), await p7.inputValue('#f-v')], [2, 2, '2.000'], 'Rückgängig aus dem Blatt: Stand wieder da');
+  await p7.click('#dlg [data-b="zu"]');
+  pruef(await p7.waitForFunction(() => document.querySelector('#toast').parentNode === document.body, null, { timeout: 2000 }).then(() => true, () => false), 'Meldung nach dem Schließen wieder auf der Seite');
+  /* Wiederherstellen einer Kopie behält den Zeitpunkt der letzten Sicherung (bis Version 21: „Noch keine Sicherung“) */
+  await p7.evaluate(() => { Bilanz.daten().sAm = 1000; });
+  await p7.click('[data-tab="verm"]'); await p7.click('#v-verm [data-a="wert"]'); await p7.fill('#f-v', '3000'); await p7.click('#dlg [data-b="speichern"]');
+  p7.once('dialog', d => d.accept());
+  await p7.click('[data-tab="start"]'); await p7.click('#kopf'); await p7.click('#dlg [data-b="seite"][data-v="sich"]'); await p7.click('#dlg [data-fold="ver"]'); await p7.click('#dlg [data-b="zurueck-zu"]');
+  gleich(await p7.evaluate(() => Bilanz.daten().sAm), 1000, 'Wiederherstellen behält den Zeitpunkt der Sicherung');
+  /* Speicher voll: Die Daten gehen vor, die älteren Kopien weichen. Hier passt nichts mehr, solange mehr als drei Kopien liegen. */
+  await p7.evaluate(() => { localStorage.setItem('bilanz.versionen', JSON.stringify([1, 2, 3, 4, 5].map(t => ({ t, d: '{}' })))); const setz = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'bilanz.v1' && JSON.parse(this.getItem('bilanz.versionen') || '[]').length > 3) throw new DOMException('voll', 'QuotaExceededError'); return setz.call(this, k, v); }; });
+  await p7.click('[data-tab="verm"]'); await p7.click('#v-verm [data-a="wert"]'); await p7.fill('#f-v', '4000'); await p7.click('#dlg [data-b="speichern"]'); await p7.waitForTimeout(100);
+  gleich(await p7.evaluate(() => [JSON.parse(localStorage.getItem('bilanz.v1')).werte.a.st.pop().v, JSON.parse(localStorage.getItem('bilanz.versionen')).length <= 3, document.querySelector('#toast-t').textContent]), [400000, true, 'Gespeichert'], 'Speicher voll: Daten gespeichert, alte Kopien weichen');
+  await p7.context().close();
+  /* Kredit-Blatt: nur der Name geändert → kein neuer Stand; eine unlesbare Rate wird gemeldet (bis Version 21 still 0) */
+  const p9 = await mit({ kredite: { k: { name: 'Darlehen', rate: 50000, zins: 0, st: [{ d: '2026-01-01', v: 10000000 }] } } });
+  const blatt9 = async () => { await p9.click('[data-tab="kred"]'); await auf(p9); await p9.click('#v-kred [data-a="kredit"]'); };
+  await blatt9(); await p9.fill('#f-name', 'Darlehen neu'); await p9.fill('#f-rate', '5oo'); await p9.click('#dlg [data-b="speichern"]');
+  const err9 = await p9.textContent('#dlg .err');
+  await p9.fill('#f-rate', '600'); await p9.click('#dlg [data-b="speichern"]');
+  gleich([err9, await K(p9, '[k.k.name, k.k.rate, k.k.st.length]')], ['Die Rate sieht nicht wie ein Betrag aus.', ['Darlehen neu', 60000, 1]], 'Kredit: unlesbare Rate wird gemeldet');
+  /* Datum in der Zukunft wird abgelehnt (Tippfehler im Jahr); ein alter Stand in der Zukunft weicht dem nächsten Stand, auch ohne neu getippten Betrag */
+  await blatt9(); await p9.fill('#f-d', '2027-11-15'); await p9.click('#dlg [data-b="speichern"]');
+  const errK = await p9.textContent('#dlg .err'); await p9.click('#dlg [data-b="zu"]');
+  await p9.click('[data-tab="verm"]'); await p9.click('#kopf'); await p9.fill('#f-name', 'Konto'); await p9.fill('#f-v', '5000'); await p9.fill('#f-d', '2027-11-15'); await p9.click('#dlg [data-b="speichern"]');
+  const errW = await p9.textContent('#dlg .err'); await p9.click('#dlg [data-b="zu"]');
+  await p9.evaluate(() => { const d = JSON.parse(localStorage.getItem('bilanz.v1')); d.kredite.z = { name: 'Zukunft', rate: 0, zins: 0, st: [{ d: '2027-11-15', v: 700000 }] }; localStorage.setItem('bilanz.v1', JSON.stringify(d)); });
+  await p9.reload(); await p9.click('[data-tab="kred"]'); await auf(p9); await p9.click('#v-kred .card:has([data-fold="k-z"]) [data-a="kredit"]'); await p9.click('#dlg [data-b="speichern"]');
+  gleich([errK, errW, await K(p9, 'k.z.st'), await K(p9, "Bilanz.kAm(k.z, '2026-11-15')")], ['Das Datum liegt in der Zukunft.', 'Das Datum liegt in der Zukunft.', [{ d: '2026-11-15', v: 700000 }], 700000], 'Datum in der Zukunft: abgelehnt, alter Stand ersetzt');
+  await p9.context().close();
+  /* Endfällig, 10.000 zu 6 %. „A“: Stand 3.11., Rückzahlung in diesem Monat (November) → noch nicht überfällig, „schuldenfrei“ diesen Monat.
+     „B“: Rückzahlung war im August, der Stand vom 10.9. sagt noch 10.000 → kein „schuldenfrei“ (bis Version 21 „in 0 M“), Hinweis auf der Übersicht und im Kredit. */
+  const p10 = await mit({ kredite: { a: { name: 'A', rate: 0, zins: 6, endf: 1, ende: '2026-11', st: [{ d: '2026-11-03', v: 1000000 }] }, b: { name: 'B', rate: 0, zins: 6, endf: 1, ende: '2026-08', st: [{ d: '2026-06-30', v: 1000000 }, { d: '2026-09-10', v: 1000000 }] } } });
+  gleich([await K(p10, 'Bilanz.kPlan(k.a)'), await K(p10, 'Bilanz.kPlan(k.b)')], [{ n: 0, z: 0, ende: '2026-11' }, null], 'endfällig: überfällig ohne „schuldenfrei“');
+  const start10 = await p10.textContent('#v-start'); await p10.click('[data-tab="kred"]'); await auf(p10); const kv10 = await p10.textContent('#v-kred');
+  pruef(start10.includes('Rückzahlung B war im August 2026 fällig') && !start10.includes('Rückzahlung A') && !start10.includes('Schuldenfrei') && kv10.split('Rückzahlung überfällig').length === 2, 'endfällig überfällig: Hinweise');
+  await p10.context().close();
+  /* „Restschuld schätzen“ aus: 10.000 am 31.1.2026, Rate 500, 0 % → 20 Raten, Februar 2026 bis September 2027; „schuldenfrei“ ist der Monat der letzten Rate im Cashflow
+     (10 Monate ab November 2026; bis Version 21 Juni 2028). Gezeigt wird der Stand der Bank, also nicht „geschätzt“. */
+  const p11 = await mit({ kredite: { k: { name: 'D', rate: 50000, zins: 0, st: [{ d: '2026-01-31', v: 1000000 }] } }, e: { schaetzen: 0 } });
+  await p11.click('[data-tab="kred"]'); await auf(p11); const kv11 = await p11.textContent('#v-kred');
+  gleich([await K(p11, 'Bilanz.kPlan(k.k)'), await K(p11, "[Bilanz.kMonat(k.k, '2027-09'), Bilanz.kMonat(k.k, '2027-10')].map(x => x && x.rate)"), kv11.includes('geschätzt'), kv11.includes('Stand 31.1.')], [{ n: 10, z: 0, ende: '2027-09' }, [50000, null], false, true], 'Schätzen aus: schuldenfrei wie die letzte Rate, Zeile nennt den Stand');
+  await p11.context().close();
   await p2.context().close(); await p3.context().close();
   await browser.close();
   console.log(fehler.length ? fehler.join('\n') + '\n' + fehler.length + ' Fehler, ' + ok + ' stimmen' : 'Alle ' + ok + ' Prüfungen stimmen');

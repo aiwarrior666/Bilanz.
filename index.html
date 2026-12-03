@@ -446,7 +446,8 @@ input[type="date"],input[type="month"]{min-height:46px}
 .gl1{stop-color:var(--amb-c)}
 .gf0{stop-color:var(--amb-c);stop-opacity:.18}
 .gf1{stop-color:var(--amb-c)}
-.g-line{stroke-width:1.6;filter:url(#g-schein)}
+.g-line{stroke-width:1.5;vector-effect:non-scaling-stroke;filter:url(#g-schein)}   /* wie Track v202: überall 1,5 pt, ohne Punkt am Ende */
+.g-end{display:none}
 .g-glow{display:none}
 .g-end{fill:var(--amb-c);filter:url(#g-schein)}
 .b-bar,.b-bar.an{fill:var(--amb-c)}
@@ -456,7 +457,7 @@ input[type="date"],input[type="month"]{min-height:46px}
 </style>
 </head>
 <body data-v="start">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gf0"/><stop offset="1" class="gf1"/></linearGradient><filter id="g-schein" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="b"/><feComponentTransfer in="b" result="s"><feFuncA type="linear" slope=".75"/></feComponentTransfer><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="g-linie" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="340" y2="0"><stop offset="0" class="gl0"/><stop offset="1" class="gl1"/></linearGradient></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="g-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gf0"/><stop offset="1" class="gf1"/></linearGradient><filter id="g-schein" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feComponentTransfer in="b" result="s"><feFuncA type="linear" slope=".6"/></feComponentTransfer><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="g-linie" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="340" y2="0"><stop offset="0" class="gl0"/><stop offset="1" class="gl1"/></linearGradient></defs></svg>
 <div class="scroll" id="scroll">
 <main class="app">
   <header class="top">
@@ -482,7 +483,7 @@ input[type="date"],input[type="month"]{min-height:46px}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 24;
+const VERSION = 25;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

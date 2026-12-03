@@ -432,9 +432,8 @@ input[type="date"],input[type="month"]{min-height:46px}
 :root[data-theme="dunkel"]{--surface:rgba(255,255,255,.035);--rand:inset 0 0 0 1px rgba(255,255,255,.075);--rand-s:inset 0 0 0 1px rgba(255,255,255,.07)}
 :root[data-theme="dunkel"][data-grund="nacht"]{--surface:rgba(150,165,255,.06);--rand:inset 0 0 0 1px rgba(190,200,255,.09);--rand-s:inset 0 0 0 1px rgba(190,200,255,.08)}
 /* Zahlen: Monospace, normale Stärke, ohne Verlauf */
-.big,.fig b,.li .v,.li.gr .v,input.gross{font-family:var(--mono);font-weight:400;letter-spacing:-.01em;word-spacing:-.15em}
-.big{background:none;-webkit-text-fill-color:currentColor;letter-spacing:-.02em}
-.big small{font-family:var(--body);font-weight:500}
+.fig b,.li .v,.li.gr .v,input.gross{font-family:var(--mono);font-weight:400;letter-spacing:-.01em;word-spacing:-.15em}
+.big{background:none;-webkit-text-fill-color:currentColor}   /* große Zahl über den Karten in der Titelschrift, wie Track. v201 */
 .chart text{font-family:var(--mono)}
 /* Übersicht: Punkt statt Symbol, Karten ohne Farbhauch */
 .ov{grid-template-columns:6px minmax(0,1fr) auto}
@@ -483,7 +482,7 @@ input[type="date"],input[type="month"]{min-height:46px}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 23;
+const VERSION = 24;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

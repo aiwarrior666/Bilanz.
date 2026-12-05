@@ -229,6 +229,9 @@ dialog:focus,dialog:focus-visible{outline:none}
 .tabs-in{position:relative;pointer-events:auto;max-width:452px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:2px;padding:5px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:var(--rand),0 10px 30px rgba(0,0,0,.32)}
 .tabs-in::before{content:"";position:absolute;z-index:-1;top:5px;bottom:5px;left:5px;width:calc((100% - 10px - (var(--n,4) - 1) * 2px) / var(--n,4));border-radius:999px;background:var(--glass-sel);box-shadow:var(--rand-s);transform:translateX(calc(var(--i,0) * (100% + 2px)));transition:transform .36s cubic-bezier(.3,1.3,.45,1)}
 .tabs[hidden],.tab[hidden]{display:none}
+/* Gym (Version 27): Track. im Modus „nur Gym“ in einem Rahmen zwischen Statusleiste und Leiste; Kopf und Zahnrad kommen von Track. */
+body[data-v="gym"] .top{display:none}
+#v-gym iframe{position:fixed;left:0;top:env(safe-area-inset-top,0px);width:100%;height:calc(100% - env(safe-area-inset-top,0px) - var(--unten) - 64px);border:0;background:var(--bg)}
 .tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 5px;border:0;background:none;color:var(--muted);font-size:11px;font-weight:500;border-radius:999px}
 .tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-current="page"]{color:var(--ink);font-weight:600}
@@ -469,6 +472,7 @@ input[type="date"],input[type="month"]{min-height:46px}
   <section class="view" id="v-fluss" hidden></section>
   <section class="view" id="v-verm" hidden></section>
   <section class="view" id="v-kred" hidden></section>
+  <section class="view" id="v-gym" hidden></section>
 </main>
 </div>
 <nav class="tabs" aria-label="Bereiche"><div class="tabs-in" id="tabs">
@@ -476,6 +480,7 @@ input[type="date"],input[type="month"]{min-height:46px}
   <button class="tab" data-tab="fluss"><svg viewBox="0 0 24 24"><path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5"/></svg>Cashflow</button>
   <button class="tab" data-tab="verm"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>Vermögen</button>
   <button class="tab" data-tab="kred"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg>Kredite</button>
+  <button class="tab" data-tab="gym"><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Gym</button>
 </div></nav>
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" hidden><span id="toast-t"></span><button type="button" id="toast-b">Rückgängig</button></div>
@@ -484,7 +489,7 @@ input[type="date"],input[type="month"]{min-height:46px}
 (() => {
 'use strict';
 /* ---------- Helfer ---------- */
-const VERSION = 26;
+const VERSION = 27;
 const KEY = 'bilanz.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -586,7 +591,7 @@ function normE(e) {
   const z = { ...E_STD, aus: [], auf: E_STD.auf.slice() };
   if (!e || typeof e !== 'object') return z;
   for (const k of Object.keys(E_STD)) {
-    if (k === 'aus') z.aus = Array.isArray(e.aus) ? e.aus.filter(v => ['fluss', 'verm', 'kred'].includes(v)) : [];
+    if (k === 'aus') z.aus = Array.isArray(e.aus) ? e.aus.filter(v => ['fluss', 'verm', 'kred', 'gym'].includes(v)) : [];
     else if (k === 'auf') { if (Array.isArray(e.auf)) z.auf = [...TYPEN, 'verb'].filter(v => e.auf.includes(v)); }
     else if (E_WAHL[k]) { if (E_WAHL[k].includes(e[k])) z[k] = e[k]; }
     else if (e[k] === 0 || e[k] === 1) z[k] = e[k];
@@ -663,7 +668,7 @@ function anwenden() {
   if (e.grund === 'nacht') r.dataset.grund = 'nacht'; else delete r.dataset.grund;
   document.body.classList.toggle('ohne-licht', !e.licht);
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const dk = e.grund === 'nacht' ? '#04060C' : '#0A0A0B'; m.content = e.theme === 'system' ? (m.media.includes('dark') ? dk : '#EEF1F8') : e.theme === 'dunkel' ? dk : '#EEF1F8'; });
-  const sicht = ['start', 'fluss', 'verm', 'kred'].filter(v => !e.aus.includes(v));
+  const sicht = ['start', 'fluss', 'verm', 'kred', 'gym'].filter(v => !e.aus.includes(v));
   document.querySelectorAll('.tab').forEach(b => { b.hidden = !sicht.includes(b.dataset.tab); });
   $('#tabs').style.setProperty('--n', sicht.length);
   $('.tabs').hidden = sicht.length < 2;
@@ -899,7 +904,7 @@ function linieSVG(werte, marken) {
 
 /* ---------- Ansichten ---------- */
 let ansicht = 'start', mSel = monat(), offen = {};
-const TITEL = { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite' };
+const TITEL = { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite', gym: 'Gym' };
 const fold = (key, titel, n, inhalt) => `<button class="fold" data-fold="${esc(key)}" aria-expanded="${!!offen[key]}">${titel}<span>${n}${ICON.runter}</span></button>${offen[key] ? inhalt : ''}`;
 const li = (attr, n, s, v, w = '', extra = '') => `<button class="li" ${attr}><span class="n">${n}</span>${s ? `<span class="s">${s}</span>` : ''}<span class="v">${v}</span>${w ? `<span class="w">${w}</span>` : ''}${extra}</button>`;
 const leerSeite = (ic, titel, text, knoepfe) => `<div class="empty"><div class="e-ic">${ICON[ic]}</div><h2>${titel}</h2><p>${text}</p>${knoepfe}</div>`;
@@ -1154,8 +1159,12 @@ function renderKred() {
   v.innerHTML = h;
 }
 
-const RENDER = { start: renderStart, fluss: renderFluss, verm: renderVerm, kred: renderKred };
-const KOPF = { start: ['Einstellungen', ICON.gear], fluss: ['Einnahme oder Kosten eintragen', ICON.plus], verm: ['Position anlegen', ICON.plus], kred: ['Kredit oder Verbindlichkeit anlegen', ICON.plus] };
+/* Gym (Version 27, Wunsch des Nutzers für den Bruder: sein Gym aus Track., ohne Laufen, ohne seine Pläne): Track. selbst im Modus ?gym, geladen beim ersten Öffnen und danach behalten.
+   So kommt jede Verbesserung am Gym von Track. von selbst mit. Speicher und Sicherung des Gyms sind die von Track. (eigene Sicherung in seinen Einstellungen); Bilanz. liest dort nichts. */
+function renderGym() { const v = $('#v-gym'); if (!v.firstChild) v.innerHTML = '<iframe src="../Track./?gym" title="Gym" allow="web-share"></iframe>'; }
+const gymBlatt = () => { try { return !!$('#v-gym iframe').contentDocument.querySelector('dialog[open]'); } catch (e) { return false; } };
+const RENDER = { start: renderStart, fluss: renderFluss, verm: renderVerm, kred: renderKred, gym: renderGym };
+const KOPF = { start: ['Einstellungen', ICON.gear], fluss: ['Einnahme oder Kosten eintragen', ICON.plus], verm: ['Position anlegen', ICON.plus], kred: ['Kredit oder Verbindlichkeit anlegen', ICON.plus], gym: ['Einstellungen', ICON.gear] };
 function render() {
   for (const k of Object.keys(RENDER)) $('#v-' + k).hidden = k !== ansicht;
   RENDER[ansicht]();
@@ -1669,7 +1678,7 @@ function speichereAbschluss() {
 /* Wie in iOS: erste Seite mit Sicherung und je Thema einer Zeile, dahinter Unterseiten mit „‹ Einstellungen“ */
 const E_NAME = {
   theme: { system: 'Automatisch', hell: 'Hell', dunkel: 'Dunkel' }, akz: { blau: 'Blau', gruen: 'Grün', indigo: 'Indigo', orange: 'Orange', graphit: 'Graphit' }, grund: { graphit: 'Graphit', nacht: 'Nachtblau' },
-  start: { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite' }, spanne: { 6: '6 Monate', 12: '1 Jahr', 24: '2 Jahre', 0: 'Alles' },
+  start: { start: 'Übersicht', fluss: 'Cashflow', verm: 'Vermögen', kred: 'Kredite', gym: 'Gym' }, spanne: { 6: '6 Monate', 12: '1 Jahr', 24: '2 Jahre', 0: 'Alles' },
   zMon: { 3: '3 Monate', 6: '6 Monate', 12: '1 Jahr' }, ksort: { rest: 'Restschuld', name: 'Name', frei: 'Zuerst abbezahlt' }, erinn: { sofort: 'Nach jeder Änderung', tag: 'Täglich', woche: 'Wöchentlich', aus: 'Aus' }
 };
 const SEITEN = [
@@ -1689,7 +1698,7 @@ function eWert(k) {
   const e = D.e;
   if (k === 'sich') return !hatDaten() ? '' : unsicher() ? 'nicht gesichert' : 'gesichert';
   if (k === 'darst') return E_NAME.theme[e.theme];
-  if (k === 'ber') return 4 - e.aus.length + ' von 4';
+  if (k === 'ber') return 5 - e.aus.length + ' von 5';
   if (k === 'start') return [e.zLauf, e.zSummen, e.zSofort, e.zArten, e.zFluss, e.zFrei, e.zZahl, e.zHinw].filter(Boolean).length + ' von 8';
   if (k === 'verm') return e.rend ? 'mit Rendite' : 'ohne Rendite';
   if (k === 'fluss') return e.tilgAus ? 'mit Tilgung' : 'ohne Tilgung';
@@ -1716,7 +1725,7 @@ function blattEinst(seite = '') {
       h += `<div class="fuss"><button class="ghost danger" type="button" data-b="allesweg">Alle Daten löschen</button></div>`;
     }
     if (seite === 'darst') h += `<div class="card">${auswahl('theme', 'Erscheinungsbild', E_WAHL.theme)}${auswahl('akz', 'Akzentfarbe', E_WAHL.akz)}${auswahl('grund', 'Grund im dunklen Modus', E_WAHL.grund)}</div><div class="card">${schalter('licht', 'Licht hinter der Seite', 'weicher Schein von oben')}${schalter('cent', 'Cent anzeigen', 'in Listen; große Zahlen immer ohne')}${schalter('verbergen', 'Beträge verbergen', 'zeigt ••• statt Zahlen, z. B. wenn jemand mitschaut')}</div>`;
-    if (seite === 'ber') h += `<div class="card">${['fluss', 'verm', 'kred'].map(v => `<button type="button" class="li" data-b="bereich" data-v="${v}"><span class="n">${E_NAME.start[v]}</span><span class="v"><i class="sw ${e.aus.includes(v) ? '' : 'an'}"></i></span></button>`).join('')}</div><p class="note">Ausgeschaltete Bereiche verschwinden aus der Leiste; ihre Daten bleiben und zählen weiter.</p><div class="card">${auswahl('start', 'Beim Öffnen', E_WAHL.start.filter(v => !e.aus.includes(v)))}</div>`;
+    if (seite === 'ber') h += `<div class="card">${['fluss', 'verm', 'kred', 'gym'].map(v => `<button type="button" class="li" data-b="bereich" data-v="${v}"><span class="n">${E_NAME.start[v]}</span><span class="v"><i class="sw ${e.aus.includes(v) ? '' : 'an'}"></i></span></button>`).join('')}</div><p class="note">Ausgeschaltete Bereiche verschwinden aus der Leiste; ihre Daten bleiben und zählen weiter.</p><div class="card">${auswahl('start', 'Beim Öffnen', E_WAHL.start.filter(v => !e.aus.includes(v)))}</div>`;
     /* Übersicht: in der Reihenfolge, in der die Teile auf der Seite stehen */
     if (seite === 'start') h += `<div class="card">${schalter('zHinw', 'Hinweise', 'Zinsbindung, Überfälliges')}${schalter('zEkq', 'Eigenkapitalquote', 'unter dem Nettovermögen')}${schalter('zSeit', 'Veränderung seit dem Vormonat', 'unter dem Nettovermögen')}${schalter('zLauf', 'Verlauf des Nettovermögens', 'als Grafik')}${schalter('zSummen', 'Kacheln Vermögen und Schulden')}${schalter('zSofort', 'Kachel Sofort verfügbar', 'Bargeld und Konten, dazu mit Depots')}</div>
       <div class="card">${schalter('zArten', 'Vermögen nach Art', 'Konten, Depots, Immobilien … zum Aufklappen')}${schalter('zAnt', 'Anteil am Vermögen', 'in Prozent unter jeder Art')}${schalter('zEk', 'Kredite und Eigenkapital', 'unter Immobilien und Praxis')}</div>
@@ -1906,7 +1915,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   let neu = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (neu || !hatte) return; neu = true;
-    const los = () => dlg.open ? setTimeout(los, 1000) : location.reload();
+    const los = () => dlg.open || gymBlatt() ? setTimeout(los, 1000) : location.reload();   // auch nicht bei offenem Blatt im Gym
     los();
   });
 }

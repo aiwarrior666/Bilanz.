@@ -157,7 +157,7 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   await page.click('#dlg [data-k="grund"][data-v="nacht"]'); gleich(await grund(), ['#04060C', '#04060C'], 'Grund Nachtblau');
   await page.click('#dlg [data-k="grund"][data-v="graphit"]'); await zu();
   await seite('ber'); await page.click('#dlg [data-b="bereich"][data-v="kred"]'); await zu();
-  gleich(await ev(() => [document.querySelector('[data-tab="kred"]').hidden, getComputedStyle(document.querySelector('#tabs')).getPropertyValue('--n').trim()]), [true, '3'], 'Bereich Kredite aus');
+  gleich(await ev(() => [document.querySelector('[data-tab="kred"]').hidden, getComputedStyle(document.querySelector('#tabs')).getPropertyValue('--n').trim()]), [true, '4'], 'Bereich Kredite aus');
   await page.goto(URL_ + '#kred'); gleich(await ev(() => location.hash), '#start', 'ausgeschalteter Bereich öffnet nicht');
   await seite('ber'); await page.click('#dlg [data-b="bereich"][data-v="kred"]'); await zu();
   // Restschuld nicht schätzen: im Januar 2027 bleibt der Stand der Bank (200.000) stehen; geschätzt: 2 volle Monate (31.10. → 15.1.) = 198.997,50
@@ -590,9 +590,10 @@ const gleich = (ist, soll, was) => pruef(JSON.stringify(ist) === JSON.stringify(
   };
   await tab('start');
   const yLeiste = await page.evaluate(() => { const r = document.querySelector('#tabs').getBoundingClientRect(); return r.top + r.height / 2; });
-  await ziehQuer(54, yLeiste, 196, yLeiste);
+  const [xStart, xVerm] = await page.evaluate(() => ['start', 'verm'].map(t => { const r = document.querySelector('[data-tab="' + t + '"]').getBoundingClientRect(); return r.left + r.width / 2; }));   // Mitte der Reiter (seit Version 27 fünf)
+  await ziehQuer(xStart, yLeiste, xVerm, yLeiste);
   gleich(await page.evaluate(() => [document.body.dataset.v, document.querySelector('#tabs').style.getPropertyValue('--i')]), ['verm', '2'], 'Linse von Übersicht nach Vermögen gezogen');
-  await ziehQuer(196, yLeiste, 54, yLeiste - 150);
+  await ziehQuer(xVerm, yLeiste, xStart, yLeiste - 150);
   gleich(await page.evaluate(() => document.body.dataset.v), 'verm', 'Linse nach oben aus der Leiste gezogen: nichts wechselt');
   // Zwischen Monaten wischen (Entwurf „Aurora“): heute ist der 15.11.2026, der Cashflow zeigt November. Nach rechts gewischt (180 px, mehr als 60 px) kommt Oktober, nach links wieder November;
   // 40 px reichen nicht, und vom Bildschirmrand aus (x = 10, unter 24 px) passiert nichts.

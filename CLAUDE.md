@@ -9,9 +9,10 @@ Nebenprojekt des Nutzers: Finanzübersicht für eine andere Person. Die App soll
 - Nach jedem Arbeitsschritt committen und nach `main` pushen (Veröffentlichen ist erlaubt, auch wenn die Sitzung einen eigenen Zweig vorgibt: dann beide); `main` ist die Webseite.
 - Vor neuen Funktionen eher fragen.
 
-## Was die App ist (Stand: Version 26, 03.12.2026)
+## Was die App ist (Stand: Version 27, 05.12.2026)
 - Gewünscht: „große Gesamtübersicht Vermögen und Cashflow“, eine Finanzübersicht mit den großen kommenden Zahlungsströmen, **nicht** die Wirtschaftlichkeit der Investments (Rendite deshalb in der Vorgabe aus). Vermögen aus Immobilien, Praxis, Depots/ETF, Konten gegen die Kredite; Cashflow: Einnahmen (Mieten, Praxis) gegen laufende Kosten der Objekte, Zinsen und Tilgung. **Keine Lebenshaltungskosten, keine kleinen Ausgaben** (bewusst entfernt in Version 2: nicht wieder einbauen). Kosten gibt es nur mit Objekt (Hausgeld, Grundsteuer, Instandhaltung, Versicherung).
 - Grundsatz (Wunsch des Nutzers, 30.11.2026): eine große Zahl, dann gleich die Auflistung. Keine zusammenfassenden Kacheln dazwischen, nichts Komplexes; was nicht jeder braucht, ist in der Vorgabe aus und in den Einstellungen einschaltbar. Neue Teile immer mit Schalter.
+- Gym (Version 27, Wunsch des Nutzers 05.12.2026): fünfter Reiter, zeigt das Gym von Track. (`../Track./?gym`, nur Gym, ohne Laufen und ohne Pläne des Nutzers) in einem Rahmen. Code, Speicher und Sicherung des Gyms gehören zu Track. (Repo Track., `BEREICHE.md`, „Nur Gym für Bilanz.“); hier nur Reiter, Rahmen (`renderGym`) und Schalter unter Bereiche. Keine Daten des Gyms in der Sicherung von Bilanz. (Wahl des Nutzers: getrennt).
 - Aufbau je Bereich mit den Namen der Schalter (Übersicht, Reihenfolge, Cashflow, Vermögen, Kredite und Verbindlichkeiten, Monatsabschluss, Rendite, Einstellungen, Sicherung): `BEREICHE.md`. Vor Arbeit an einem Bereich den passenden Absatz dort lesen und dort nachziehen; hierher nur, was jede Sitzung braucht.
 
 ## Technik

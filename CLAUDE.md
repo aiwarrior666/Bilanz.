@@ -37,7 +37,7 @@ Nebenprojekt des Nutzers: Finanzübersicht für eine andere Person. Die App soll
 - Keine Schmuck-Grafik: Die farbigen Anteilsbalken (Vermögen nach Art) sind seit Version 8 entfernt, sie sagten dem Nutzer nichts. Grafik nur, wenn sie eine Frage beantwortet (Verlauf, Cashflow je Monat).
 
 ## Testen
-- `node tests/test.js`: 241 Prüfungen mit fester Uhr (15.11.2026), die App kommt von einem Webserver im Test, und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden. Was neu zu prüfen ist, entscheidet das Plugin `ponytail` (Vorgabe, 01.12.2026).
+- `node tests/test.js`: 241 Prüfungen mit fester Uhr (15.11.2026), die App kommt von einem Webserver im Test, und von Hand nachgerechneten Werten (Rechenwege stehen dabei); muss vor jedem Push „Alle … Prüfungen stimmen“ melden.
 
 ## Offen
 - Adresse `https://aiwarrior666.github.io/Bilanz./` läuft (GitHub Pages aus `main`, ein bis zwei Minuten nach dem Push).

@@ -1,6 +1,6 @@
 # Bilanz. – Projektwissen
 
-Nebenprojekt des Nutzers: Finanzübersicht für eine andere Person. Die App soll einfach, übersichtlich und unkompliziert sein; alles wird von Hand eingetragen. Das Gedächtnis des Nutzers liegt im privaten Repo `aiwarrior666/Obsidian`. Zu Beginn einbinden, dessen `CLAUDE.md` befolgen und `projects/bilanz/project.md` lesen (dort Privates: Wünsche, Rückmeldungen, Entscheidungen). Technik und Regeln stehen hier. Stand und Log dort festhalten, sobald etwas feststeht.
+Nebenprojekt des Nutzers: Finanzübersicht für eine andere Person. Die App soll einfach, übersichtlich und unkompliziert sein; alles wird von Hand eingetragen. Das Gedächtnis des Nutzers liegt im privaten Repo `aiwarrior666/Obsidian`. Zu Beginn über den Server laden (`gedaechtnis_laden` mit `projekt` „bilanz“; Weg und Rückfall: Skill `aarons-gedaechtnis`) und dessen Regeln befolgen; dort steht Privates (Wünsche, Rückmeldungen, Entscheidungen). Technik und Regeln stehen hier. Stand und Log dort festhalten (`gedaechtnis_schreiben`), sobald etwas feststeht.
 
 ## Regeln (immer)
 - **Dieses Repository ist öffentlich.** Nie Daten, Zahlen, Namen, Adressen, Objekte oder Bildschirmfotos der Nutzer hierher, auch nicht in Tests, Kommentare oder Commit-Nachrichten. Nur Unkritisches: Code, erfundene Beispieldaten, allgemeine Regeln. Bilder aus dem Test-Browser nur in den Arbeitsordner der Sitzung, nie ins Repo.
